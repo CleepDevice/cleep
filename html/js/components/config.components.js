@@ -688,7 +688,8 @@ angular.module('Cleep').component('configSelect', {
         >
             <md-input-container class="config-input-container-no-margin">
                 <md-select ng-if="$ctrl.isMultiple" name="inputField" multiple ng-required="$ctrl.clRequired" ng-model="$ctrl.clModel" ng-disabled="$ctrl.clDisabled" ng-change="$ctrl.onChange()" md-on-open="$ctrl.clampSelectMenu()" md-container-class="config-select-menu">
-                    <md-option ng-repeat="option in $ctrl.options track by $index" ng-value="option.value" ng-disabled="option.disabled">
+                    <!-- track by value: $index reuses DOM and leaves stale selected marks when options grow -->
+                    <md-option ng-repeat="option in $ctrl.options track by option.value" ng-value="option.value" ng-disabled="option.disabled">
                         {{ option.label }}
                     </md-option>
                 </md-select>
@@ -697,7 +698,7 @@ angular.module('Cleep').component('configSelect', {
                     <md-option ng-if="$ctrl.displayEmpty" ng-value="''">
                         <em>{{ $ctrl.empty }}</em>
                     </md-option>
-                    <md-option ng-repeat="option in $ctrl.options track by $index" ng-value="option.value" ng-disabled="option.disabled">
+                    <md-option ng-repeat="option in $ctrl.options track by option.value" ng-value="option.value" ng-disabled="option.disabled">
                         {{ option.label }}
                     </md-option>
                 </md-select>
