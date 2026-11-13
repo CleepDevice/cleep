@@ -8,8 +8,8 @@
  */
 angular
 .module('Cleep')
-.service('cleepService', ['$injector', '$q', 'toastService', 'rpcService', '$http', '$ocLazyLoad', '$templateCache', '$rootScope', '$timeout',
-function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $rootScope, $timeout) {
+.service('cleepService', ['$injector', '$q', 'toastService', 'rpcService', '$http', '$ocLazyLoad', '$templateCache', '$rootScope', '$timeout', '$window',
+function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $rootScope, $timeout, $window) {
 
     const self = this;
     self.__deferredModules = $q.defer();
@@ -24,6 +24,19 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
     self.drivers = {};
     self.modulesPath = 'js/modules/';
     self.widgetConfigs = {};
+
+    /**
+     * True when the UI runs inside a CleepDesktop device webview.
+     * Detects rpcserver inject (``window.__CLEEP_DESKTOP__``), host CSS class,
+     * or ``?cleepdesktop=1`` query flag.
+     * @returns {boolean}
+     */
+    self.isEmbeddedInDesktop = function() {
+        return Boolean($window.__CLEEP_DESKTOP__)
+            || ($window.document && $window.document.documentElement
+                && $window.document.documentElement.classList.contains('cleep-desktop-embed'))
+            || /(?:^|[?&])cleepdesktop=1(?:&|$)/.test($window.location.search || '');
+    };
 
     /**
      * Return True when a load/network error is likely transient
