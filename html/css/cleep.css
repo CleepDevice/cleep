@@ -410,6 +410,41 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
     max-width: calc(100vw - 16px);
 }
 
+/*
+ * Design-system row rhythm for config-* components.
+ * Matches Angular Material `.layout-padding > *` (8px) so pages do not depend
+ * on wrapping every block in layout-padding (e.g. content inside config-tabs).
+ */
+.config-item {
+    padding: 8px;
+    box-sizing: border-box;
+}
+
+/* Avoid double spacing when pages still wrap hosts with layout-padding */
+.layout-padding > config-text,
+.layout-padding > config-number,
+.layout-padding > config-button,
+.layout-padding > config-buttons,
+.layout-padding > config-switch,
+.layout-padding > config-checkbox,
+.layout-padding > config-select,
+.layout-padding > config-comment,
+.layout-padding > config-note,
+.layout-padding > config-list,
+.layout-padding > config-section,
+.layout-padding > config-collapse,
+.layout-padding > config-slider,
+.layout-padding > config-date,
+.layout-padding > config-time,
+.layout-padding > config-progress,
+.layout-padding > config-chips,
+.layout-padding > config-file,
+.layout-padding > config-table,
+.layout-padding > config-html-viewer,
+.layout-padding > config-text-viewer {
+    padding: 0;
+}
+
 /**
 .config-item:hover {
     background-color: rgba(0,0,0,0.1);
