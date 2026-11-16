@@ -1176,8 +1176,10 @@ angular.module('Cleep').component('configList', {
 
 angular.module('Cleep').component('configBaseViewer', {
     transclude: true,
+    // Host must have an explicit height (and usually position:relative). Toolbar stays
+    // fixed; only md-content scrolls when the body overflows.
     template: `
-    <md-content layout-fill>
+    <div layout="column" layout-fill>
         <md-toolbar class="md-hue-3">
             <div class="md-toolbar-tools">
                 <h2 flex md-truncate>{{ $ctrl.clTitle }}</h2>
@@ -1191,8 +1193,10 @@ angular.module('Cleep').component('configBaseViewer', {
                 </md-button>
             </div>
         </md-toolbar>
-        <ng-transclude layout-fill>Please inject your editor</ng-transclude>
-    </md-content>
+        <md-content flex>
+            <ng-transclude>Please inject your editor</ng-transclude>
+        </md-content>
+    </div>
     `,
     bindings: {
         clTitle: '<?',
@@ -1232,7 +1236,7 @@ angular.module('Cleep').component('configBaseViewer', {
 angular.module('Cleep').component('configHtmlViewer', {
     template: `
     <config-base-viewer cl-buttons="$ctrl.clButtons" cl-title="$ctrl.clTitle">
-        <div layout-fill md-colors="::{ background: 'primary-100-0.4'}">
+        <div md-colors="::{ background: 'primary-100-0.4'}">
         </div>
     </config-base-viewer>
     `,
@@ -1259,9 +1263,14 @@ angular.module('Cleep').component('configHtmlViewer', {
 angular.module('Cleep').component('configTextViewer', {
     template: `
     <config-base-viewer cl-buttons="$ctrl.clButtons" cl-title="$ctrl.clTitle">
-        <div layout-fill md-colors="::{ background: 'primary-100-0.4'}">
-            <div ng-if="!$ctrl.isHtml" ng-class="$ctrl.clStyle" style="white-space: pre;" layout-padding>{{ $ctrl.text }}</div>
-            <div ng-if="$ctrl.isHtml" layout-padding style="display: inline-block;" ng-bind-html="$ctrl.text"></div>
+        <div md-colors="::{ background: 'primary-100-0.4'}">
+            <div
+                ng-if="!$ctrl.isHtml"
+                ng-class="$ctrl.clStyle"
+                class="config-text-viewer-pre"
+                layout-padding
+            >{{ $ctrl.text }}</div>
+            <div ng-if="$ctrl.isHtml" class="config-text-viewer-html" layout-padding ng-bind-html="$ctrl.text"></div>
         </div>
     </config-base-viewer>
     `,
@@ -1350,8 +1359,12 @@ angular.module('Cleep').component('configFile', {
  * The tab opened on load is the query parameter "tab" when it matches a
  * config-tab id. Otherwise the first tab is shown. Changing tab updates
  * that query parameter so the URL stays shareable / reloadable.
+ * Set cl-sync-url="false" to skip URL sync (dialogs / nested wizards).
+ * Set cl-fill to stretch tabs to the parent height (dialogs / full-page hosts).
+ * cl-disabled-tabs is an array of tab ids that cannot be clicked (wizard
+ * lock-ahead). Programmatic cl-selected changes still work after unlock.
  *
- *   <config-tabs cl-selected="$ctrl.tab">
+ *   <config-tabs cl-selected="$ctrl.tab" cl-disabled-tabs="$ctrl.locked">
  *       <config-tab cl-id="general" cl-label="General" cl-icon="cog">
  *           <config-text cl-title="Name" cl-model="$ctrl.name"></config-text>
  *       </config-tab>
@@ -1365,10 +1378,14 @@ function ($compile, $interpolate, $location, $timeout, $rootScope) {
         priority: 1000,
         scope: {
             clSelected: '=?',
+            clDisabledTabs: '=?',
         },
         link: function (scope, element) {
             const pageScope = scope.$parent;
             const tabs = [];
+            // Static attributes: dialogs must not rewrite the host page ?tab=.
+            const syncUrl = element.attr('cl-sync-url') !== 'false';
+            const fill = element[0].hasAttribute('cl-fill');
 
             angular.forEach(element.children(), function (node) {
                 const el = angular.element(node);
@@ -1386,13 +1403,16 @@ function ($compile, $interpolate, $location, $timeout, $rootScope) {
 
             element.empty();
             element.addClass('config-tabs');
+            if (fill) {
+                element.addClass('config-tabs-fill');
+            }
             if (!tabs.length) {
                 return;
             }
 
             const viewScope = pageScope.$new();
             // Prefer ?tab= URL (shareable), then bound cl-selected, then first tab.
-            const requested = $location.search().tab;
+            const requested = syncUrl ? $location.search().tab : undefined;
             const requestedIndex = typeof requested === 'string'
                 ? tabs.findIndex((tab) => tab.id === requested)
                 : -1;
@@ -1405,6 +1425,14 @@ function ($compile, $interpolate, $location, $timeout, $rootScope) {
             viewScope.selectedIndex = initialIndex;
             scope.clSelected = tabs[initialIndex].id;
 
+            viewScope.isTabDisabled = function (index) {
+                const tab = tabs[index];
+                if (!tab || !angular.isArray(scope.clDisabledTabs)) {
+                    return false;
+                }
+                return scope.clDisabledTabs.indexOf(tab.id) !== -1;
+            };
+
             // Leaflet and similar widgets init while the panel is hidden; tell them
             // when a tab is actually shown so they can recalculate their size.
             const notifyTabShown = function (tabId) {
@@ -1414,17 +1442,20 @@ function ($compile, $interpolate, $location, $timeout, $rootScope) {
             };
 
             const syncTabInUrl = function (tabId) {
-                if (!tabId || $location.search().tab === tabId) {
+                if (!syncUrl || !tabId || $location.search().tab === tabId) {
                     return;
                 }
                 $location.search('tab', tabId).replace();
             };
 
-            const tabsEl = angular.element(
-                '<md-tabs md-dynamic-height md-border-bottom md-selected="selectedIndex"></md-tabs>'
-            );
-            tabs.forEach(function (tab) {
+            // Fill mode drops md-dynamic-height so the panel can stretch to the host.
+            const tabsAttrs = fill
+                ? 'md-border-bottom md-selected="selectedIndex"'
+                : 'md-dynamic-height md-border-bottom md-selected="selectedIndex"';
+            const tabsEl = angular.element('<md-tabs ' + tabsAttrs + '></md-tabs>');
+            tabs.forEach(function (tab, index) {
                 const mdTab = angular.element('<md-tab></md-tab>');
+                mdTab.attr('ng-disabled', 'isTabDisabled(' + index + ')');
                 const label = angular.element('<md-tab-label></md-tab-label>');
                 if (tab.icon) {
                     const icon = angular.element('<cl-icon></cl-icon>');
@@ -1450,6 +1481,8 @@ function ($compile, $interpolate, $location, $timeout, $rootScope) {
             });
             viewScope.$watch('selectedIndex', function (index, previous) {
                 const tab = tabs[index];
+                // ng-disabled blocks clicks on locked tabs; programmatic cl-selected
+                // (wizard Next after unlock) must still be able to advance.
                 if (tab && scope.clSelected !== tab.id) {
                     scope.clSelected = tab.id;
                 }

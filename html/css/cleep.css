@@ -445,6 +445,43 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
     padding: 0;
 }
 
+/*
+ * Viewers fill their host via layout-fill. Give the host a box (height set by
+ * the page) and clip overflow so only the inner md-content scrolls.
+ */
+config-text-viewer,
+config-html-viewer {
+    display: block;
+    position: relative;
+    overflow: hidden;
+}
+
+config-base-viewer {
+    display: block;
+    height: 100%;
+}
+
+config-base-viewer > div[layout="column"] {
+    overflow: hidden;
+}
+
+/* Flex item must shrink so overflow stays inside md-content, not the page. */
+config-base-viewer md-content {
+    min-height: 0;
+}
+
+/* Plain-text consoles: wrap long lines so the page layout cannot blow out. */
+.config-text-viewer-pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.config-text-viewer-html {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
 /**
 .config-item:hover {
     background-color: rgba(0,0,0,0.1);
@@ -624,6 +661,55 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
 
 .config-tabs md-tab-content {
     padding-top: 8px;
+}
+
+/*
+ * Stretch tabs to the host (dialogs / full-height layouts; needs a sized parent).
+ * Keep Material's absolute content wrapper (top: 48px under the tab bar). Do not
+ * switch it to position:relative — that turns top:48px into a blank gap and
+ * collapses height because md-tab-content is absolutely positioned.
+ */
+.config-tabs.config-tabs-fill {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+    position: relative;
+}
+
+.config-tabs-fill > md-tabs {
+    display: block;
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+}
+
+.config-tabs-fill > md-tabs > md-tabs-wrapper {
+    position: relative;
+    z-index: 1;
+}
+
+.config-tabs-fill > md-tabs > md-tabs-content-wrapper {
+    position: absolute !important;
+    top: 48px !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: auto !important;
+    overflow: hidden;
+}
+
+.config-tabs-fill md-tab-content {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: auto !important;
+    overflow: auto;
+    padding: 8px 16px 16px;
+    box-sizing: border-box;
 }
 
 /********** config-table ***********/
