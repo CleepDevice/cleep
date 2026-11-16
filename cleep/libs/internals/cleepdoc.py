@@ -559,6 +559,11 @@ class CleepDoc:
 
         Returns:
             any: real type according to input string
+
+        Notes:
+            ``custom<...>`` marks a non-builtin type (e.g. a class). Unions of
+            builtins such as ``str|None`` stay unwrapped; a union that includes
+            a custom type is still tagged ``custom<...>``.
         """
         def is_builtin_class(exp):
             try:
@@ -569,6 +574,15 @@ class CleepDoc:
 
         if type_str is None:
             return "None"
+
+        # Union of types (e.g. str|None): keep as-is when all members are builtins
+        if "|" in str(type_str):
+            parts = [part.strip() for part in str(type_str).split("|") if part.strip()]
+            converted = [CleepDoc.str_to_type(part) for part in parts]
+            if any(CUSTOM_TAG in part for part in converted):
+                return f"{CUSTOM_TAG}<{type_str}>"
+            return "|".join(converted)
+
         type_lower = type_str.lower()
         if type_lower in ("str", "string"):
             return str.__name__
@@ -584,6 +598,8 @@ class CleepDoc:
             return list.__name__
         if type_lower == "tuple":
             return tuple.__name__
+        if type_lower == "none":
+            return "None"
         if type_str == "Exception":
             return Exception.__name__
         if is_builtin_class(type_str):

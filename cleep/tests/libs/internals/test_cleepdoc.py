@@ -312,6 +312,33 @@ class DummyApp:
         """
         pass
 
+    def command_return_builtin_union(self):
+        """
+        Short description
+
+        Returns:
+            str|None: builtin union return type
+        """
+        pass
+
+    def command_return_custom_union(self):
+        """
+        Short description
+
+        Returns:
+            MyType|str: mixed custom union return type
+        """
+        pass
+
+    def command_arg_builtin_union(self, param):
+        """
+        Short description
+
+        Args:
+            param (int|None): builtin union param
+        """
+        pass
+
     def command_return_missing_type(self):
         """
         Short description
@@ -1001,6 +1028,59 @@ class CleepDocTests(unittest.TestCase):
                 ],
             },
         )
+
+    def test_is_command_doc_valid_return_builtin_union(self):
+        cmd = getattr(self.dummy, "command_return_builtin_union")
+
+        valid = self.cd.is_command_doc_valid(cmd)
+        logging.debug("Result: %s", valid)
+
+        self.assertDictEqual(
+            valid,
+            {
+                "errors": [],
+                "valid": True,
+                "warnings": [],
+            },
+        )
+
+    def test_is_command_doc_valid_return_custom_union(self):
+        cmd = getattr(self.dummy, "command_return_custom_union")
+
+        valid = self.cd.is_command_doc_valid(cmd)
+        logging.debug("Result: %s", valid)
+
+        self.assertDictEqual(
+            valid,
+            {
+                "errors": [],
+                "valid": True,
+                "warnings": [
+                    "[return custom<MyType|str>] It is not adviced to use custom type. Prefer using built-in ones (int, float, bool, str, tuple, dict, list)"
+                ],
+            },
+        )
+
+    def test_is_command_doc_valid_arg_builtin_union(self):
+        cmd = getattr(self.dummy, "command_arg_builtin_union")
+
+        valid = self.cd.is_command_doc_valid(cmd)
+        logging.debug("Result: %s", valid)
+
+        self.assertDictEqual(
+            valid,
+            {
+                "errors": [],
+                "valid": True,
+                "warnings": [],
+            },
+        )
+
+    def test_str_to_type_builtin_union(self):
+        self.assertEqual(self.cd.str_to_type("str|None"), "str|None")
+        self.assertEqual(self.cd.str_to_type("int | none"), "int|None")
+        self.assertEqual(self.cd.str_to_type("MyType"), "custom<MyType>")
+        self.assertEqual(self.cd.str_to_type("MyType|str"), "custom<MyType|str>")
 
     def test_is_command_doc_valid_return_missing_type(self):
         cmd = getattr(self.dummy, "command_return_missing_type")

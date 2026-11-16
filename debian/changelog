@@ -1,5 +1,6 @@
 cleep (0.2.0) unstable; urgency=low
 
+- Fixed core: CleepDoc str_to_type handles None and builtin unions (str|None); custom unions stay tagged
 - Fixed ui: do not hard-reload the SPA on `system.cleep.needrestart` (keeps dialogs open; toolbar Restart stays the path to apply)
 - Fixed core: inventory `local` flag from market via AppsSources/ModulesJson (orthogonal to installed; no hardcoded market paths)
 - Updated deps: bottle 0.13.4 (multipart parser rewrite; may help flaky Chrome uploads)
