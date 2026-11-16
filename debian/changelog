@@ -11,6 +11,8 @@ cleep (0.2.0) unstable; urgency=low
 - Added core: improve cache disabling when needed (cleepapp-developer)
 - Added core: authenticated GET /firmware/<app>/<file> for installed Pico packages (path-safe)
 - Added core: Pico firmware package contract (zip + sidecar .manifest) and APP_FIRMWARE_PATH
+- Changed core: Pico firmwares author as firmwares/<slug>/ + firmware.manifest; CLI builds zip/id/date/hash; schema_version/version; kinds uf2|micropython
+- Changed core: uf2 sources use CMakeLists.txt + .build/payload.uf2 stamp (no committed UF2); firmwares_uf2_readiness helper for Analyze gate
 - Remove /logs endpoint
 - Updated core: Raspberry Pi revision codes (2B a02042, Pi5 1GB, CM5/CM5 Lite 16GB, Pi 500+)
 - Added ui: config-tabs cl-sync-url="false" to skip ?tab= sync (dialogs / nested wizards)
