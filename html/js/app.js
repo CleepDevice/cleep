@@ -212,18 +212,10 @@ function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $mdDialog
      * Init main controller
      */
     self.init = function() {
-        // System lifecycle only: hard-reload UI after needrestart (emitted by update/system).
-        // Shell must not listen to update.* events.
-        $rootScope.$on('system.cleep.needrestart', function() {
-            if (self.uiReloadScheduled) {
-                return;
-            }
-            self.uiReloadScheduled = true;
-            toast.info('Update applied, reloading interface...');
-            $timeout(function() {
-                $window.location.reload();
-            }, 700);
-        });
+        // system.cleep.needrestart only means "backend restart required".
+        // Do not hard-reload the SPA here: that would dismiss open dialogs
+        // (e.g. create-app) while Cleep is still running. The system app
+        // already shows the toolbar Restart button on this event.
 
         // cleep-cli watch sync: expected short disconnect while Cleep restarts.
         // Keep "Synchronizing sources..." and skip "Connection lost...".
