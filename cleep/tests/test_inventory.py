@@ -5,6 +5,7 @@ from cleep.libs.tests.lib import TestLib
 import warnings
 import os
 import sys
+from types import ModuleType
 from cleep.inventory import Inventory
 from cleep.exception import InvalidParameter
 from cleep.libs.internals.taskfactory import TaskFactory
@@ -196,6 +197,10 @@ class %(module_name)s(%(inherit)s):
         Inventory.PYTHON_CLEEP_IMPORT_PATH = 'modules.'
         Inventory.PYTHON_CLEEP_MODULES_PATH = 'tests/modules'
         Inventory.MODULES_SYNC_TIMEOUT = 2.0
+        # Deterministic market: all fixture apps are catalog apps unless a test overrides
+        self.i._market_module_names = Mock(
+            return_value={'module1', 'module2', 'module3', 'module4'}
+        )
 
 
     @patch('cleep.inventory.CORE_MODULES', [])
@@ -349,10 +354,82 @@ class %(module_name)s(%(inherit)s):
         self.assertTrue(self.i.is_module_loaded('module2'))
         self.assertTrue(self.i.is_module_loaded('module3'))
 
+    def test_market_module_names_uses_apps_sources(self):
+        """local flag reads market via AppsSources/ModulesJson, not hardcoded paths."""
+        self._init_context(configured_modules=['module1'])
+
+        apps_sources_cls = Mock()
+        apps_sources_cls.return_value.get_market.return_value = {
+            'update': 1,
+            'list': {'audio': {}, 'weather': {}},
+        }
+        modules_pkg = ModuleType('cleep.modules')
+        modules_pkg.__path__ = []
+        update_pkg = ModuleType('cleep.modules.update')
+        update_pkg.__path__ = []
+        install_pkg = ModuleType('cleep.modules.update.install')
+        install_pkg.__path__ = []
+        appssources_mod = ModuleType('cleep.modules.update.install.appssources')
+        appssources_mod.AppsSources = apps_sources_cls
+
+        with patch.dict(
+            sys.modules,
+            {
+                'cleep.modules': modules_pkg,
+                'cleep.modules.update': update_pkg,
+                'cleep.modules.update.install': install_pkg,
+                'cleep.modules.update.install.appssources': appssources_mod,
+            },
+        ):
+            names = Inventory._market_module_names(self.i)
+
+        self.assertEqual(names, {'audio', 'weather'})
+        apps_sources_cls.assert_called_once_with(
+            self.i.cleep_filesystem, self.i.task_factory
+        )
+
+    def test_market_module_names_import_error(self):
+        self._init_context(configured_modules=['module1'])
+
+        with patch.dict(
+            sys.modules, {'cleep.modules.update.install.appssources': None}
+        ):
+            names = Inventory._market_module_names(self.i)
+
+        self.assertEqual(names, set())
+
+    def test_market_module_names_get_market_failure(self):
+        self._init_context(configured_modules=['module1'])
+
+        apps_sources_cls = Mock()
+        apps_sources_cls.return_value.get_market.side_effect = Exception('boom')
+        modules_pkg = ModuleType('cleep.modules')
+        modules_pkg.__path__ = []
+        update_pkg = ModuleType('cleep.modules.update')
+        update_pkg.__path__ = []
+        install_pkg = ModuleType('cleep.modules.update.install')
+        install_pkg.__path__ = []
+        appssources_mod = ModuleType('cleep.modules.update.install.appssources')
+        appssources_mod.AppsSources = apps_sources_cls
+
+        with patch.dict(
+            sys.modules,
+            {
+                'cleep.modules': modules_pkg,
+                'cleep.modules.update': update_pkg,
+                'cleep.modules.update.install': install_pkg,
+                'cleep.modules.update.install.appssources': appssources_mod,
+            },
+        ):
+            names = Inventory._market_module_names(self.i)
+
+        self.assertEqual(names, set())
+
     @patch('cleep.inventory.CORE_MODULES', [])
     def test_load_modules_with_local_module(self):
-        # module3 is installed locally
+        # module3 not in market → local (even if others are installed)
         self._init_context(configured_modules=['module1', 'module2'])
+        self.i._market_module_names = Mock(return_value={'module1', 'module2'})
 
         self.i._load_modules()
         logging.debug('Modules: %s' % self.i.modules)
@@ -365,9 +442,25 @@ class %(module_name)s(%(inherit)s):
         self.assertFalse(self.i.is_module_loaded('module3'))
 
     @patch('cleep.inventory.CORE_MODULES', [])
+    def test_load_modules_with_installed_local_module(self):
+        # module3 installed + not in market → installed and local
+        self._init_context(configured_modules=['module1', 'module2', 'module3'])
+        self.i._market_module_names = Mock(return_value={'module1', 'module2'})
+
+        self.i._load_modules()
+        logging.debug('Modules: %s' % self.i.modules)
+
+        self.assertFalse(self.i.modules['module1']['local'])
+        self.assertFalse(self.i.modules['module2']['local'])
+        self.assertTrue(self.i.modules['module3']['local'])
+        self.assertTrue(self.i.modules['module3']['installed'])
+        self.assertTrue(self.i.is_module_loaded('module3'))
+
+    @patch('cleep.inventory.CORE_MODULES', [])
     def test_load_modules_with_local_module_as_dep(self):
-        # module3 is installed locally
+        # module3 is a local dep (not in market) of an installed app
         self._init_context(mod1_deps=['module3'], configured_modules=['module1', 'module2'])
+        self.i._market_module_names = Mock(return_value={'module1', 'module2'})
 
         self.i._load_modules()
         logging.debug('Modules: %s' % self.i.modules)
@@ -767,6 +860,8 @@ class %(module_name)s(%(inherit)s):
     @patch('cleep.inventory.CORE_MODULES', [])
     def test_get_modules_with_filter(self):
         self._init_context(configured_modules=['module1', 'module3'], mod1_deps=['module2'])
+        # module2 not in market → local (even as a loaded dependency)
+        self.i._market_module_names = Mock(return_value={'module1', 'module3'})
         self.i._load_modules()
     
         # exclude library (module2 is a dependency → library=True)
@@ -778,7 +873,7 @@ class %(module_name)s(%(inherit)s):
         self.assertFalse('module2' in modules)
         self.assertTrue('module3' in modules)
 
-        # get only local modules (on disk, not in configured_modules → module2)
+        # get only local modules (not in market catalog → module2)
         mod_filter = lambda mod_name, mod_data, all_mods: mod_data['local']
         modules = self.i._get_modules(mod_filter)
         logging.debug('Modules: %s' % modules)

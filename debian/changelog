@@ -1,5 +1,6 @@
 cleep (0.2.0) unstable; urgency=low
 
+- Fixed core: inventory `local` flag from market via AppsSources/ModulesJson (orthogonal to installed; no hardcoded market paths)
 - Updated deps: bottle 0.13.4 (multipart parser rewrite; may help flaky Chrome uploads)
 - Updated deps: requests 2.32.5 (CVE-2024-35195, CVE-2024-47081; Python 3.9 ceiling)
 - Updated deps: sentry-sdk 1.45.1 (CVE-2024-40647)

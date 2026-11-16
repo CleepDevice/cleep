@@ -382,6 +382,36 @@ class Inventory(Cleep):
             self.logger.debug("Unable to invalidate RPC config cache", exc_info=True)
         self.apps_updated_event.send()
 
+    def _market_module_names(self):
+        """
+        Return module names present in the market catalog.
+
+        Uses update's ``AppsSources`` / ``ModulesJson`` (owns source paths).
+        Does not force a remote refresh when the on-disk catalog already exists.
+
+        Returns:
+            set: market application names
+        """
+        try:
+            from cleep.modules.update.install.appssources import AppsSources
+        except ImportError:
+            self.logger.warning(
+                "AppsSources unavailable; cannot resolve market catalog for local flag"
+            )
+            return set()
+        try:
+            market = AppsSources(
+                self.cleep_filesystem, self.task_factory
+            ).get_market()
+            names = set((market or {}).get("list", {}).keys())
+            self.logger.debug(
+                "Market catalog apps: %s", sorted(names) if names else []
+            )
+            return names
+        except Exception:
+            self.logger.exception("Unable to load market catalog")
+            return set()
+
     def _load_modules(self):
         """
         Load all modules from disk + configured list (no market download).
@@ -391,6 +421,8 @@ class Inventory(Cleep):
             raise Exception(
                 "Modules loading must be performed only once. If you want to refresh modules list, use reload_modules instead"
             )
+        # Apps not listed in the on-disk market catalog (orthogonal to installed)
+        market_names = self._market_module_names()
         local_modules = []
         self.modules = {}
 
@@ -411,10 +443,11 @@ class Inventory(Cleep):
             self.modules[module_name] = {}
             if (
                 module_name not in CORE_MODULES
-                and module_name not in self.configured_modules
+                and module_name not in market_names
             ):
                 self.logger.debug(
-                    'Found application "%s" installed manually', module_name
+                    'Found local application "%s" (not in market catalog)',
+                    module_name,
                 )
                 local_modules.append(module_name)
         self.logger.debug("Local applications: %s", local_modules)
@@ -425,13 +458,18 @@ class Inventory(Cleep):
                 self.modules[module_name] = {}
 
         # add default metadata
+        # local = not in market (and not core); independent of installed/configured
         for module_name, module in self.modules.items():
+            is_local = (
+                module_name not in CORE_MODULES
+                and module_name not in market_names
+            )
             module.update(
                 {
                     "name": module_name,
                     "installed": False,
                     "library": False,
-                    "local": module_name in local_modules,
+                    "local": is_local,
                     "core": False,
                     "screenshots": [],
                     "deps": [],
