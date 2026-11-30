@@ -429,6 +429,26 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
     flex: none;
 }
 
+.config-picker-controls {
+    max-width: 100%;
+    gap: 4px;
+}
+
+.config-picker-value {
+    margin-right: 4px;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    opacity: 0.87;
+}
+
+.config-picker-value-empty {
+    opacity: 0.54;
+    font-style: italic;
+}
+
 /* Avoid double spacing when pages still wrap hosts with layout-padding */
 .layout-padding > config-text,
 .layout-padding > config-number,
@@ -438,6 +458,7 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
 .layout-padding > config-checkbox,
 .layout-padding > config-select,
 .layout-padding > config-comment,
+.layout-padding > config-picker,
 .layout-padding > config-note,
 .layout-padding > config-list,
 .layout-padding > config-section,
