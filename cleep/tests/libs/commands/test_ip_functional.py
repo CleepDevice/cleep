@@ -2,22 +2,15 @@
 # -*- coding: utf-8 -*-
 """Functional tests: Ip ↔ /sbin/ip (real binary)."""
 
-import unittest
 import logging
+import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.ip import Ip
+from cleep.libs.tests.contracts import assert_ip_status_entry
 from cleep.libs.tests.functional_helpers import setup_functional
-
-IP_STATUS_KEYS = (
-    "interface",
-    "ipv4",
-    "netmask",
-    "ipv6",
-    "prefixlen",
-    "mac",
-)
+from cleep.libs.tests.lib import TestLib
 
 
 @pytest.mark.functional
@@ -33,6 +26,13 @@ class IpFunctionalTests(unittest.TestCase):
         status = self.i.get_status()
         logging.info(status)
         self.assertTrue(len(status) > 0, "ip addr returned no interfaces")
-        entry = next(iter(status.values()))
-        for key in IP_STATUS_KEYS:
-            self.assertIn(key, entry)
+        self.assertNotIn("lo", status)
+        for entry in status.values():
+            assert_ip_status_entry(self, entry)
+            # At least one of ipv4/ipv6 should be populated on a live iface.
+            self.assertTrue(
+                (entry["ipv4"] and len(str(entry["ipv4"])) > 0)
+                or (entry["ipv6"] and len(str(entry["ipv6"])) > 0)
+                or (entry["mac"] and len(str(entry["mac"])) > 0),
+                "interface %s has no ipv4/ipv6/mac" % entry["interface"],
+            )

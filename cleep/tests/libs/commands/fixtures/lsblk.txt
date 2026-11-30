@@ -1,0 +1,7 @@
+NAME MAJ:MIN TYPE RM SIZE RO MOUNTPOINT RA MODEL
+mmcblk0 179:0 disk 0 32000000000 0 - 128 SD
+mmcblk0p1 179:1 part 0 268435456 0 /boot 128 -
+mmcblk0p2 179:2 part 0 31731564544 0 / 128 -
+sda 8:0 disk 0 500107862016 0 - 128 Disk
+sda1 8:1 part 0 536870912 0 /boot/efi 128 -
+sda2 8:2 part 0 482550480896 0 / 128 -

@@ -121,6 +121,17 @@ class TestLib():
             )
 
     @staticmethod
+    def require_path(path):
+        """
+        Assert that a system path exists. Missing paths must fail hard
+        (OS migration signal), not skip.
+        """
+        if not os.path.exists(path):
+            raise AssertionError(
+                'Required path missing (OS migration signal): %s' % path
+            )
+
+    @staticmethod
     def mock_urllib3(request_response, request_side_effect=None):
         """
         Mock urllib3

@@ -8,6 +8,7 @@ import pytest
 
 from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.iw import Iw
+from cleep.libs.tests.contracts import assert_iw_adapter
 from cleep.libs.tests.functional_helpers import setup_functional
 
 
@@ -25,5 +26,6 @@ class IwFunctionalTests(unittest.TestCase):
         logging.info(adapters)
         self.assertIsInstance(adapters, dict)
         for entry in adapters.values():
-            self.assertIn("interface", entry)
-            self.assertIn("network", entry)
+            assert_iw_adapter(self, entry)
+            self.assertIsInstance(entry["interface"], str)
+            self.assertTrue(len(entry["interface"]) > 0)

@@ -2,15 +2,15 @@
 # -*- coding: utf-8 -*-
 """Functional tests: Rfkill ↔ /usr/sbin/rfkill (real binary)."""
 
-import unittest
 import logging
+import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.rfkill import Rfkill
+from cleep.libs.tests.contracts import assert_rfkill_entry
 from cleep.libs.tests.functional_helpers import setup_functional
-
-RFKILL_KEYS = ("device", "id", "desc", "blocked")
+from cleep.libs.tests.lib import TestLib
 
 
 @pytest.mark.functional
@@ -28,10 +28,10 @@ class RfkillFunctionalTests(unittest.TestCase):
         logging.info("wifi=%s bluetooth=%s", wifi, bluetooth)
         # Adapter may be absent; None is valid. Missing binary / parse crash is not.
         if wifi is not None:
-            for key in RFKILL_KEYS:
-                self.assertIn(key, wifi)
-            self.assertIsInstance(wifi["blocked"], bool)
+            assert_rfkill_entry(self, wifi)
+            self.assertIsInstance(wifi["device"], str)
+            self.assertTrue(len(wifi["device"]) > 0)
         if bluetooth is not None:
-            for key in RFKILL_KEYS:
-                self.assertIn(key, bluetooth)
-            self.assertIsInstance(bluetooth["blocked"], bool)
+            assert_rfkill_entry(self, bluetooth)
+            self.assertIsInstance(bluetooth["device"], str)
+            self.assertTrue(len(bluetooth["device"]) > 0)

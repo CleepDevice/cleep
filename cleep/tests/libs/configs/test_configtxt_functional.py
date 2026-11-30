@@ -1,0 +1,39 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""Functional tests: ConfigTxt ↔ /boot/config.txt (real system file)."""
+
+import logging
+import unittest
+
+import pytest
+
+from cleep.libs.configs.configtxt import ConfigTxt
+from cleep.libs.tests.functional_helpers import cleep_filesystem, setup_functional
+from cleep.libs.tests.lib import TestLib
+
+
+@pytest.mark.functional
+class ConfigTxtFunctionalTests(unittest.TestCase):
+
+    def setUp(self):
+        setup_functional(self)
+        TestLib.require_path(ConfigTxt.CONF)
+        self.conf = ConfigTxt(cleep_filesystem(), backup=False)
+
+    def test_exists_and_read_content(self):
+        self.assertTrue(self.conf.exists())
+        content = self.conf.get_content()
+        logging.info("config.txt lines=%s", len(content) if content else None)
+        self.assertIsInstance(content, list)
+        self.assertTrue(len(content) > 0)
+        joined = "".join(content)
+        # Raspberry Pi boot config markers commonly present after OS upgrades.
+        self.assertTrue(
+            "dtparam" in joined or "dtoverlay" in joined or "=" in joined,
+            "config.txt content looks empty of boot params",
+        )
+
+    def test_audio_flag_is_bool(self):
+        enabled = self.conf.is_audio_enabled()
+        logging.info("audio enabled=%s", enabled)
+        self.assertIsInstance(enabled, bool)

@@ -1,10 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Core test fixtures (TestSession available as ``cleep_session``)."""
+"""Core test fixtures and markers."""
 import warnings
 
 import pytest
-
-pytest_plugins = ("cleep.libs.tests.fixtures",)
 
 
 def pytest_configure(config):
@@ -12,7 +10,7 @@ def pytest_configure(config):
     # (coresync does not update pytest.ini; it only syncs the cleep/ package).
     config.addinivalue_line(
         "markers",
-        "functional: real OS binary tests (CLEEP_FUNCTIONAL_TESTS / coretests --functional)",
+        "functional: real OS binary/path tests (CLEEP_FUNCTIONAL_TESTS / coretests --functional)",
     )
     # Third-party: passlib still imports its deprecated pbkdf2 shim
     warnings.filterwarnings(

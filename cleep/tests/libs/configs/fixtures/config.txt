@@ -1,0 +1,5 @@
+# sample config.txt for parser contracts
+dtparam=audio=on
+dtoverlay=w1-gpio
+dtparam=i2c_arm=on
+dtparam=spi=on

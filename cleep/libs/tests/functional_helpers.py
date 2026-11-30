@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Shared helpers for functional tests (real OS binaries)."""
+"""Shared helpers for functional tests (real OS binaries / system files)."""
 
 import logging
 
@@ -8,6 +8,7 @@ from cleep.libs.tests.lib import TestLib
 from cleep.libs.tests.common import get_log_level
 from cleep.libs.commands.iw import Iw
 from cleep.libs.commands.iwconfig import Iwconfig
+from cleep.libs.internals.cleepfilesystem import CleepFilesystem
 
 LOG_LEVEL = get_log_level()
 
@@ -19,6 +20,11 @@ def setup_functional(test_case):
         level=LOG_LEVEL,
         format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
     )
+
+
+def cleep_filesystem():
+    """Real CleepFilesystem for read-only system config probes."""
+    return CleepFilesystem()
 
 
 def first_wifi_interface():

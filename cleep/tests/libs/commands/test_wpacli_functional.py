@@ -33,6 +33,7 @@ class WpacliFunctionalTests(unittest.TestCase):
         for entry in networks.values():
             for key in WPACLI_NETWORK_KEYS:
                 self.assertIn(key, entry)
+            self.assertIsInstance(entry["id"], int)
 
     def test_get_status_exercises_binary(self):
         iface = first_wifi_interface() or "wlan0"
@@ -43,3 +44,4 @@ class WpacliFunctionalTests(unittest.TestCase):
         for key in WPACLI_STATUS_KEYS:
             self.assertIn(key, status)
         self.assertIn(status["state"], Wpacli.STATES + [Wpacli.STATE_UNKNOWN])
+        self.assertIsInstance(status["state"], str)

@@ -1,0 +1,6 @@
+{
+   "": [
+      {"device":"phy0", "id":0, "type":"wlan", "type-desc":"Wireless LAN", "soft": "blocked", "hard": "unblocked"},
+      {"device":"hci0", "id":1, "type":"bluetooth", "type-desc":"Bluetooth", "soft": "unblocked", "hard": "unblocked"}
+   ]
+}

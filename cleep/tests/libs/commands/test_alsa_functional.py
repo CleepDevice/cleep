@@ -2,18 +2,16 @@
 # -*- coding: utf-8 -*-
 """Functional tests: Alsa ↔ /usr/bin/aplay, arecord, amixer (real binaries)."""
 
-import unittest
 import logging
-import pytest
+import unittest
 from unittest.mock import Mock
 
-from cleep.libs.tests.lib import TestLib
-from cleep.libs.commands.alsa import Alsa
-from cleep.libs.tests.functional_helpers import setup_functional
+import pytest
 
-PLAYBACK_DEVICE_KEYS = ("name", "desc", "devices")
-PLAYBACK_SUBDEVICE_KEYS = ("name", "desc", "cardid", "deviceid")
-ALSA_CONTROL_KEYS = ("numid", "iface", "name")
+from cleep.libs.commands.alsa import Alsa
+from cleep.libs.tests.contracts import assert_alsa_controls, assert_alsa_devices
+from cleep.libs.tests.functional_helpers import setup_functional
+from cleep.libs.tests.lib import TestLib
 
 
 @pytest.mark.functional
@@ -30,21 +28,22 @@ class AlsaFunctionalTests(unittest.TestCase):
         playback = self.a.get_playback_devices()
         capture = self.a.get_capture_devices()
         logging.info("playback=%s capture=%s", playback, capture)
-        self.assertIsInstance(playback, dict)
-        self.assertIsInstance(capture, dict)
+        # Host may have no capture devices; playback usually has at least one card.
+        assert_alsa_devices(self, playback)
+        assert_alsa_devices(self, capture)
         for card in playback.values():
-            for key in PLAYBACK_DEVICE_KEYS:
-                self.assertIn(key, card)
+            self.assertIsInstance(card["name"], str)
+            self.assertTrue(len(card["name"]) > 0)
             for sub in card["devices"].values():
-                for key in PLAYBACK_SUBDEVICE_KEYS:
-                    self.assertIn(key, sub)
+                self.assertIsInstance(sub["cardid"], int)
+                self.assertIsInstance(sub["deviceid"], int)
 
     def test_get_controls(self):
         simple = self.a.get_simple_controls()
         controls = self.a.get_controls()
         logging.info("simple=%s controls=%s", simple, controls)
         self.assertIsInstance(simple, list)
-        self.assertIsInstance(controls, list)
-        for control in controls:
-            for key in ALSA_CONTROL_KEYS:
-                self.assertIn(key, control)
+        for name in simple:
+            self.assertIsInstance(name, str)
+            self.assertTrue(len(name) > 0)
+        assert_alsa_controls(self, controls)

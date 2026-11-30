@@ -23,5 +23,8 @@ class IwconfigFunctionalTests(unittest.TestCase):
         interfaces = self.i.get_interfaces()
         logging.info(interfaces)
         self.assertIsInstance(interfaces, dict)
-        for entry in interfaces.values():
+        for name, entry in interfaces.items():
+            self.assertIsInstance(name, str)
+            self.assertTrue(len(name) > 0)
+            self.assertIsInstance(entry, dict)
             self.assertIn("network", entry)
