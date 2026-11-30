@@ -145,7 +145,7 @@ angular.module('Cleep').component('configBasic', {
                     </div>
                 </form>
             </div>
-            <div ng-if="$ctrl.noForm" layout="row" layout-align="end center" style="padding-right: 15px; flex: none;">
+            <div ng-if="$ctrl.noForm" class="config-item-value" layout="row" layout-align="end center">
                 <ng-transclude layout="row" layout-align="end center"></ng-transclude>
 
                 <config-item-save-button
@@ -400,7 +400,7 @@ angular.module('Cleep').component('configComment', {
                 cl-icon="$ctrl.clIcon" cl-icon-style="$ctrl.clIconStyle"
                 cl-title="$ctrl.clTitle" cl-subtitle="$ctrl.clSubtitle">
             </config-item-desc>
-            <div flex="none" layout="row" layout-align="end center">
+            <div class="config-item-value" layout="row" layout-align="end center">
                 <span
                     ng-if="$ctrl.mode === 'markdown'"
                     marked="$ctrl.clComment"

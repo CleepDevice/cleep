@@ -420,6 +420,15 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
     box-sizing: border-box;
 }
 
+/*
+ * Right-side plain value rail (config-comment, config-basic noForm).
+ * Matches the optical edge of md-button rows (config-button / config-buttons).
+ */
+.config-item-value {
+    padding-right: 15px;
+    flex: none;
+}
+
 /* Avoid double spacing when pages still wrap hosts with layout-padding */
 .layout-padding > config-text,
 .layout-padding > config-number,
