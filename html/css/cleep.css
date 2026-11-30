@@ -441,7 +441,8 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
 .layout-padding > config-file,
 .layout-padding > config-table,
 .layout-padding > config-html-viewer,
-.layout-padding > config-text-viewer {
+.layout-padding > config-text-viewer,
+.layout-padding > config-console {
     padding: 0;
 }
 
@@ -450,7 +451,8 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
  * the page) and clip overflow so only the inner md-content scrolls.
  */
 config-text-viewer,
-config-html-viewer {
+config-html-viewer,
+config-console {
     display: block;
     position: relative;
     overflow: hidden;
@@ -480,6 +482,31 @@ config-base-viewer md-content {
 .config-text-viewer-html {
     overflow-wrap: anywhere;
     word-break: break-word;
+}
+
+/* Terminal-style console (config-console) */
+config-console > .config-console {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+config-console .config-console-content {
+    min-height: 0;
+    background-color: #2b2b2b;
+}
+
+config-console .config-console-pre {
+    margin: 0;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #d4d4d4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    background: transparent;
 }
 
 /**

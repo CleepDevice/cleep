@@ -1300,6 +1300,147 @@ angular.module('Cleep').component('configTextViewer', {
     },
 });
 
+/**
+ * Dark terminal-style console viewer with toolbar actions on the right:
+ * follow output, jump top/bottom, download traces.
+ *
+ * Host must set a height (same idea as config-text-viewer).
+ *
+ *   <config-console
+ *       cl-title="Console"
+ *       cl-text="{{ $ctrl.output }}"
+ *       cl-filename="build.log"
+ *       cl-follow="true">
+ *   </config-console>
+ */
+angular.module('Cleep').component('configConsole', {
+    template: `
+    <div layout="column" layout-fill class="config-console">
+        <md-toolbar class="md-hue-3 config-console-toolbar">
+            <div class="md-toolbar-tools">
+                <h2 flex md-truncate>{{ $ctrl.clTitle || 'Console' }}</h2>
+                <md-button
+                    class="md-icon-button"
+                    ng-class="{ 'md-accent': $ctrl.follow }"
+                    ng-click="$ctrl.toggleFollow()"
+                    aria-label="Follow output"
+                >
+                    <cl-icon class="icon-white" cl-icon="{{ $ctrl.follow ? 'pin' : 'pin-off' }}"></cl-icon>
+                    <md-tooltip md-direction="bottom">{{ $ctrl.follow ? 'Following output' : 'Follow output' }}</md-tooltip>
+                </md-button>
+                <md-button
+                    class="md-icon-button"
+                    ng-click="$ctrl.scrollTop()"
+                    aria-label="Scroll to top"
+                >
+                    <cl-icon class="icon-white" cl-icon="arrow-up"></cl-icon>
+                    <md-tooltip md-direction="bottom">Scroll to top</md-tooltip>
+                </md-button>
+                <md-button
+                    class="md-icon-button"
+                    ng-click="$ctrl.scrollBottom()"
+                    aria-label="Scroll to bottom"
+                >
+                    <cl-icon class="icon-white" cl-icon="arrow-down"></cl-icon>
+                    <md-tooltip md-direction="bottom">Scroll to bottom</md-tooltip>
+                </md-button>
+                <md-button
+                    class="md-icon-button"
+                    ng-click="$ctrl.download()"
+                    ng-disabled="!$ctrl.hasContent"
+                    aria-label="Download log"
+                >
+                    <cl-icon class="icon-white" cl-icon="download"></cl-icon>
+                    <md-tooltip md-direction="bottom">Download log</md-tooltip>
+                </md-button>
+            </div>
+        </md-toolbar>
+        <md-content flex class="config-console-content">
+            <pre class="config-console-pre">{{ $ctrl.text }}</pre>
+        </md-content>
+    </div>
+    `,
+    bindings: {
+        clTitle: '@?',
+        clText: '@',
+        clEmpty: '@?',
+        clFilename: '@?',
+        clFollow: '<?',
+    },
+    controller: ['$element', '$timeout', function ($element, $timeout) {
+        const ctrl = this;
+        ctrl.text = 'No output';
+        ctrl.hasContent = false;
+        ctrl.follow = true;
+
+        ctrl.$onInit = function () {
+            if (ctrl.clFollow === false) {
+                ctrl.follow = false;
+            }
+        };
+
+        ctrl.$onChanges = function (changes) {
+            if (changes.clFollow && changes.clFollow.currentValue !== undefined) {
+                ctrl.follow = !!changes.clFollow.currentValue;
+            }
+            if (changes.clText) {
+                const value = changes.clText.currentValue;
+                if (value != null && String(value).length) {
+                    ctrl.text = String(value);
+                    ctrl.hasContent = true;
+                } else {
+                    ctrl.text = ctrl.clEmpty || 'No output';
+                    ctrl.hasContent = false;
+                }
+                if (ctrl.follow && ctrl.hasContent) {
+                    $timeout(ctrl.scrollBottom, 0);
+                }
+            }
+        };
+
+        ctrl._scrollEl = function () {
+            return $element[0].querySelector('.config-console-content');
+        };
+
+        ctrl.toggleFollow = function () {
+            ctrl.follow = !ctrl.follow;
+            if (ctrl.follow) {
+                ctrl.scrollBottom();
+            }
+        };
+
+        ctrl.scrollTop = function () {
+            ctrl.follow = false;
+            const el = ctrl._scrollEl();
+            if (el) {
+                el.scrollTop = 0;
+            }
+        };
+
+        ctrl.scrollBottom = function () {
+            const el = ctrl._scrollEl();
+            if (el) {
+                el.scrollTop = el.scrollHeight;
+            }
+        };
+
+        ctrl.download = function () {
+            if (!ctrl.hasContent) {
+                return;
+            }
+            const blob = new Blob([ctrl.text], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = ctrl.clFilename || 'console.log';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        };
+    }],
+});
+
 angular.module('Cleep').component('configFile', {
     template: `
         <config-basic
