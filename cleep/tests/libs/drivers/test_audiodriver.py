@@ -82,6 +82,38 @@ class TestAudioDriver(unittest.TestCase):
 
         self.assertEqual(card_name, 'Headphones')
 
+    def test_refresh_card_name(self):
+        alsa_mock = Mock()
+        alsa_mock.get_playback_devices.return_value = self.PLAYBACK_DEVICES
+        self.a.alsa = alsa_mock
+        self.a._get_card_name = Mock(return_value='Headphones')
+        self.a._AudioDriver__card_name = None
+
+        card_name = self.a.refresh_card_name()
+
+        self.assertEqual(card_name, 'Headphones')
+        self.assertEqual(self.a.get_card_name(), 'Headphones')
+        self.a._get_card_name.assert_called_with([
+            {
+                'card_name': 'Headphones',
+                'card_desc': 'bcm2835 Headphones',
+                'device_name': 'bcm2835 Headphones',
+                'device_desc': 'bcm2835 Headphones',
+            }
+        ])
+
+    def test_refresh_card_name_not_found(self):
+        alsa_mock = Mock()
+        alsa_mock.get_playback_devices.return_value = self.PLAYBACK_DEVICES
+        self.a.alsa = alsa_mock
+        self.a._get_card_name = Mock(return_value=None)
+        self.a._AudioDriver__card_name = 'stale-card'
+
+        card_name = self.a.refresh_card_name()
+
+        self.assertIsNone(card_name)
+        self.assertIsNone(self.a.get_card_name())
+
     def test_get_device_infos(self):
         self.a._AudioDriver__card_name = 'Headphones'
         self.a.get_alsa_infos = Mock(return_value=self.PLAYBACK_DEVICES[0])

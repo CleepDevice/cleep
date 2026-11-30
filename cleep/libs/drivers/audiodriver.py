@@ -56,16 +56,13 @@ class AudioDriver(Driver):
         devices = self.alsa.get_playback_devices()
         devices_names = []
         for _, card in devices.items():
-            data = {
-                'card_name': card['name'],
-                'card_desc': card['desc'],
-                'device_name': None,
-                'device_desc': None,
-            }
             for _, device in card['devices'].items():
-                data['device_name'] = device['name']
-                data['device_desc'] = device['desc']
-                devices_names.append(data)
+                devices_names.append({
+                    'card_name': card['name'],
+                    'card_desc': card['desc'],
+                    'device_name': device['name'],
+                    'device_desc': device['desc'],
+                })
 
         return self._get_card_name(devices_names)
 
@@ -100,6 +97,20 @@ class AudioDriver(Driver):
         Returns:
             string: card name
         """
+        return self.__card_name
+
+    def refresh_card_name(self):
+        """
+        Re-scan ALSA playback devices and update the cached card name.
+
+        Useful for hotpluggable devices (e.g. USB audio) that may appear after
+        driver registration.
+
+        Returns:
+            string: card name or None if not found
+        """
+        self.__card_name = self.__get_card_name()
+        self.logger.debug('Refreshed card_name=%s', self.__card_name)
         return self.__card_name
 
     def get_device_infos(self):
