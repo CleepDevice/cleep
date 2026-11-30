@@ -292,7 +292,9 @@ function($http, $q, toast, $httpParamSerializer, $window) {
         }
         params = angular.extend(params, {'to':to, 'command':command});
         var queryString = $httpParamSerializer(params);
-        $window.open(self.uriDownload + '?' + queryString, '_blank');
+        // Fire-and-forget browser download (no Promise). Returns the Window, or
+        // null when the popup/download was blocked.
+        return $window.open(self.uriDownload + '?' + queryString, '_blank');
     };
 
     /**
