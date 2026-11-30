@@ -287,6 +287,14 @@ class FirmwareManifestTests(unittest.TestCase):
             scan_firmware_sources(firmwares)
         self.assertIn("CMakeLists.txt", str(ctx.exception))
 
+    def test_uf2_requires_c_source(self):
+        firmwares = os.path.join(self.root, "firmwares")
+        source_dir = self._write_author_source(firmwares, "led_blink")
+        os.remove(os.path.join(source_dir, "main.c"))
+        with self.assertRaises(FirmwareManifestError) as ctx:
+            scan_firmware_sources(firmwares)
+        self.assertIn("C/C++/ASM", str(ctx.exception))
+
     def test_uf2_build_status_missing_and_stale(self):
         firmwares = os.path.join(self.root, "firmwares")
         source_dir = os.path.join(firmwares, "led_blink")

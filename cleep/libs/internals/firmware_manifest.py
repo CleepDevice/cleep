@@ -299,6 +299,13 @@ def firmwares_uf2_readiness(firmwares_dir: str) -> dict[str, Any]:
     for source in sources:
         data = source["data"]
         kind = data["kind"]
+        targets = list(data.get("targets") or [])
+        board = None
+        try:
+            if targets:
+                board = pico_board_for_targets(targets)
+        except FirmwareManifestError:
+            board = targets[0] if targets else None
         if kind != KIND_UF2:
             items.append(
                 {
@@ -307,6 +314,8 @@ def firmwares_uf2_readiness(firmwares_dir: str) -> dict[str, Any]:
                     "status": UF2_STATUS_NA,
                     "message": "No UF2 compile required",
                     "version": data.get("version"),
+                    "targets": targets,
+                    "board": board,
                 }
             )
             continue
@@ -317,6 +326,8 @@ def firmwares_uf2_readiness(firmwares_dir: str) -> dict[str, Any]:
             "status": status["status"],
             "message": status["message"],
             "version": status["version"],
+            "targets": targets,
+            "board": board,
         }
         items.append(entry)
         if status["status"] != UF2_STATUS_FRESH:
@@ -494,6 +505,9 @@ def load_manifest(manifest_path: str) -> dict[str, Any]:
     return data
 
 
+_UF2_SOURCE_EXTS = (".c", ".cc", ".cpp", ".cxx", ".S", ".s")
+
+
 def validate_source_layout(source_dir: str, kind: str) -> None:
     """
     Validate files inside a firmware source folder for the given kind.
@@ -506,6 +520,23 @@ def validate_source_layout(source_dir: str, kind: str) -> None:
                 'Firmware kind "uf2" requires "%s" in "%s" '
                 "(compile with cleep-cli pico build)"
                 % (CMAKE_LISTS, source_dir)
+            )
+        c_sources = []
+        for root, dirs, files in os.walk(source_dir):
+            dirs[:] = [
+                name
+                for name in dirs
+                if name not in (BUILD_DIR, DIST_DIR, ".git")
+                and not name.startswith(".")
+            ]
+            for filename in files:
+                lower = filename.lower()
+                if lower.endswith(_UF2_SOURCE_EXTS):
+                    c_sources.append(os.path.join(root, filename))
+        if not c_sources:
+            raise FirmwareManifestError(
+                'Firmware kind "uf2" requires at least one C/C++/ASM source '
+                "(.c, .cc, .cpp, .cxx, .S) under \"%s\"" % source_dir
             )
     elif kind == KIND_MICROPYTHON:
         files_dir = os.path.join(source_dir, "files")
