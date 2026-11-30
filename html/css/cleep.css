@@ -478,7 +478,7 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
 
 /*
  * Viewers fill their host via layout-fill. Give the host a box (height set by
- * the page) and clip overflow so only the inner md-content scrolls.
+ * the page) and clip overflow so only the inner scroll area scrolls.
  */
 config-text-viewer,
 config-html-viewer,
@@ -519,14 +519,18 @@ config-console > .config-console {
     height: 100%;
     min-height: 0;
     overflow: hidden;
+    position: relative;
 }
 
 config-console .config-console-content {
     min-height: 0;
+    overflow: auto;
     background-color: #2b2b2b;
+    -webkit-overflow-scrolling: touch;
 }
 
 config-console .config-console-pre {
+    display: block;
     margin: 0;
     padding: 10px 12px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -537,6 +541,44 @@ config-console .config-console-pre {
     overflow-wrap: anywhere;
     word-break: break-word;
     background: transparent;
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+}
+
+config-console .config-console-context {
+    position: fixed;
+    z-index: 100;
+    min-width: 160px;
+    padding: 4px 0;
+    background: #fff;
+    border: 1px solid #cfd8dc;
+    border-radius: 8px;
+    box-shadow:
+        0 2px 4px rgb(0 0 0 / 8%),
+        0 8px 24px rgb(55 71 79 / 18%);
+}
+
+config-console .config-console-context-item {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 8px 14px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font-size: 13px;
+    color: rgb(0 0 0 / 87%);
+    cursor: pointer;
+}
+
+config-console .config-console-context-item:hover:not(:disabled) {
+    background: #eceff1;
+}
+
+config-console .config-console-context-item:disabled {
+    color: rgb(0 0 0 / 38%);
+    cursor: default;
 }
 
 /**
@@ -718,6 +760,15 @@ config-console .config-console-pre {
 
 .config-tabs md-tab-content {
     padding-top: 8px;
+}
+
+/*
+ * Angular Material sets transform:translate(0,0) on md-tab-content. Even identity
+ * transforms make Chromium offset mouse text selection. Drop it on the active panel
+ * (inactive panels keep translateX ±100% + visibility:hidden).
+ */
+.config-tabs md-tab-content.md-active {
+    transform: none !important;
 }
 
 /*

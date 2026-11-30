@@ -1480,9 +1480,33 @@ angular.module('Cleep').component('configConsole', {
                 </md-button>
             </div>
         </md-toolbar>
-        <md-content flex class="config-console-content">
-            <pre class="config-console-pre">{{ $ctrl.text }}</pre>
-        </md-content>
+        <!-- Plain scroll div (not md-content): AM transforms offset text selection hit-testing. -->
+        <div
+            flex
+            class="config-console-content"
+            ng-mousedown="$ctrl.onContentMouseDown($event)"
+        >
+            <pre class="config-console-pre" tabindex="0">{{ $ctrl.text }}</pre>
+        </div>
+        <div
+            class="config-console-context"
+            ng-if="$ctrl.ctx.open"
+            ng-style="{ top: $ctrl.ctx.y + 'px', left: $ctrl.ctx.x + 'px' }"
+            role="menu"
+        >
+            <button
+                type="button"
+                class="config-console-context-item"
+                ng-click="$ctrl.copySelection()"
+                ng-disabled="!$ctrl.ctx.hasSelection"
+            >Copy selection</button>
+            <button
+                type="button"
+                class="config-console-context-item"
+                ng-click="$ctrl.copyAll()"
+                ng-disabled="!$ctrl.hasContent"
+            >Copy all</button>
+        </div>
     </div>
     `,
     bindings: {
@@ -1492,15 +1516,48 @@ angular.module('Cleep').component('configConsole', {
         clFilename: '@?',
         clFollow: '<?',
     },
-    controller: ['$element', '$timeout', function ($element, $timeout) {
+    controller: ['$element', '$timeout', '$scope', 'toastService', function ($element, $timeout, $scope, toast) {
         const ctrl = this;
         ctrl.text = 'No output';
         ctrl.hasContent = false;
         ctrl.follow = true;
+        ctrl.ctx = {
+            open: false,
+            x: 0,
+            y: 0,
+            hasSelection: false,
+            selectedText: '',
+        };
+
+        let contentEl = null;
+        let selecting = false;
+        let anchorRange = null;
 
         ctrl.$onInit = function () {
             if (ctrl.clFollow === false) {
                 ctrl.follow = false;
+            }
+            $timeout(function () {
+                contentEl = ctrl._scrollEl();
+                if (!contentEl || contentEl._cleepConsoleBound) {
+                    return;
+                }
+                contentEl._cleepConsoleBound = true;
+                contentEl.addEventListener('contextmenu', onContextMenu);
+                // Native selection is offset under ancestor CSS transforms (md-tab-content).
+                // Drive selection from caretRangeFromPoint (viewport-accurate).
+                contentEl.addEventListener('mousedown', onSelectMouseDown);
+            }, 0);
+            document.addEventListener('mousedown', onDocumentMouseDown, true);
+        };
+
+        ctrl.$onDestroy = function () {
+            document.removeEventListener('mousedown', onDocumentMouseDown, true);
+            document.removeEventListener('mousemove', onSelectMouseMove, true);
+            document.removeEventListener('mouseup', onSelectMouseUp, true);
+            if (contentEl) {
+                contentEl.removeEventListener('contextmenu', onContextMenu);
+                contentEl.removeEventListener('mousedown', onSelectMouseDown);
             }
         };
 
@@ -1525,6 +1582,177 @@ angular.module('Cleep').component('configConsole', {
 
         ctrl._scrollEl = function () {
             return $element[0].querySelector('.config-console-content');
+        };
+
+        ctrl._preEl = function () {
+            return $element[0].querySelector('.config-console-pre');
+        };
+
+        function getSelectionInConsole() {
+            const pre = ctrl._preEl();
+            const sel = window.getSelection && window.getSelection();
+            if (!pre || !sel || !sel.rangeCount) {
+                return '';
+            }
+            if (!sel.anchorNode || !pre.contains(sel.anchorNode)) {
+                return '';
+            }
+            return String(sel.toString() || '');
+        }
+
+        function caretRangeAt(clientX, clientY) {
+            if (document.caretRangeFromPoint) {
+                return document.caretRangeFromPoint(clientX, clientY);
+            }
+            if (document.caretPositionFromPoint) {
+                const pos = document.caretPositionFromPoint(clientX, clientY);
+                if (!pos || !pos.offsetNode) {
+                    return null;
+                }
+                const range = document.createRange();
+                range.setStart(pos.offsetNode, pos.offset);
+                range.collapse(true);
+                return range;
+            }
+            return null;
+        }
+
+        function applySelection(fromRange, toRange) {
+            if (!fromRange || !toRange) {
+                return;
+            }
+            const pre = ctrl._preEl();
+            if (!pre) {
+                return;
+            }
+            // Ignore carets outside the console text.
+            if (!pre.contains(fromRange.startContainer) || !pre.contains(toRange.startContainer)) {
+                return;
+            }
+            const range = document.createRange();
+            const ordered = fromRange.compareBoundaryPoints(Range.START_TO_START, toRange) <= 0;
+            if (ordered) {
+                range.setStart(fromRange.startContainer, fromRange.startOffset);
+                range.setEnd(toRange.startContainer, toRange.startOffset);
+            } else {
+                range.setStart(toRange.startContainer, toRange.startOffset);
+                range.setEnd(fromRange.startContainer, fromRange.startOffset);
+            }
+            const sel = window.getSelection();
+            if (!sel) {
+                return;
+            }
+            sel.removeAllRanges();
+            sel.addRange(range);
+        }
+
+        function onSelectMouseDown(event) {
+            if (event.button !== 0) {
+                return;
+            }
+            // Keep native modifier behaviors / double-click word select.
+            if (event.detail > 1 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
+                return;
+            }
+            const start = caretRangeAt(event.clientX, event.clientY);
+            const pre = ctrl._preEl();
+            if (!start || !pre || !pre.contains(start.startContainer)) {
+                return;
+            }
+            event.preventDefault();
+            selecting = true;
+            anchorRange = start.cloneRange();
+            applySelection(anchorRange, anchorRange);
+            document.addEventListener('mousemove', onSelectMouseMove, true);
+            document.addEventListener('mouseup', onSelectMouseUp, true);
+        }
+
+        function onSelectMouseMove(event) {
+            if (!selecting || !anchorRange) {
+                return;
+            }
+            const end = caretRangeAt(event.clientX, event.clientY);
+            applySelection(anchorRange, end);
+        }
+
+        function onSelectMouseUp() {
+            selecting = false;
+            anchorRange = null;
+            document.removeEventListener('mousemove', onSelectMouseMove, true);
+            document.removeEventListener('mouseup', onSelectMouseUp, true);
+        }
+
+        function onContextMenu(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            const selected = getSelectionInConsole();
+            const menuWidth = 180;
+            const menuHeight = 80;
+            const x = Math.min(event.clientX, window.innerWidth - menuWidth - 8);
+            const y = Math.min(event.clientY, window.innerHeight - menuHeight - 8);
+            ctrl.ctx = {
+                open: true,
+                x: Math.max(8, x),
+                y: Math.max(8, y),
+                hasSelection: selected.length > 0,
+                selectedText: selected,
+            };
+            $scope.$applyAsync();
+        }
+
+        function onDocumentMouseDown(event) {
+            if (!ctrl.ctx.open) {
+                return;
+            }
+            const menu = $element[0].querySelector('.config-console-context');
+            if (menu && menu.contains(event.target)) {
+                return;
+            }
+            ctrl.closeCtx();
+            $scope.$applyAsync();
+        }
+
+        function copyTextToClipboard(text, successMessage) {
+            const value = String(text || '');
+            if (!value) {
+                toast.info('Nothing to copy');
+                return Promise.resolve();
+            }
+            const write = navigator.clipboard && navigator.clipboard.writeText
+                ? navigator.clipboard.writeText(value)
+                : Promise.reject(new Error('clipboard unavailable'));
+            return write
+                .then(function () {
+                    toast.info(successMessage || 'Copied to clipboard');
+                })
+                .catch(function () {
+                    toast.warning('Unable to copy to clipboard');
+                });
+        }
+
+        ctrl.closeCtx = function () {
+            ctrl.ctx.open = false;
+        };
+
+        ctrl.copySelection = function () {
+            const text = ctrl.ctx.selectedText;
+            ctrl.closeCtx();
+            return copyTextToClipboard(text, 'Selection copied');
+        };
+
+        ctrl.copyAll = function () {
+            ctrl.closeCtx();
+            if (!ctrl.hasContent) {
+                return copyTextToClipboard('', 'Nothing to copy');
+            }
+            return copyTextToClipboard(ctrl.text, 'Console copied');
+        };
+
+        /** Left-click outside a drag clears the custom menu without blocking selection. */
+        ctrl.onContentMouseDown = function ($event) {
+            if ($event && $event.button === 0 && ctrl.ctx.open) {
+                ctrl.closeCtx();
+            }
         };
 
         ctrl.toggleFollow = function () {
