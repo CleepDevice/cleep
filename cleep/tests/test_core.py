@@ -1664,6 +1664,7 @@ class TestsCleepRemoteAccessModule(unittest.TestCase):
 
     def test_get_gateway_peers_empty_without_cleepbus(self):
         self._init_context()
+        self.r.get_device_uuid = Mock(return_value="11111111-2222-3333-4444-555555555555")
         self.r.send_command = Mock(return_value=MessageResponse(error=True, data=None, message="err"))
         self.assertEqual(self.r.get_gateway_peers(), [])
 
@@ -1677,6 +1678,7 @@ class TestsCleepRemoteAccessModule(unittest.TestCase):
             message="",
         )
         self.r.send_command = Mock(return_value=resp)
+        self.r.get_gateway_peers = Mock(return_value=[])
         self.r.remote_access_update_event = Mock()
 
         self.assertTrue(self.r.register_remote_access_url('http://remote.url'))
@@ -1858,3 +1860,265 @@ class TestsCleepRemoteAccessModule(unittest.TestCase):
         self.assertFalse(res)
         self.crash_report.report_exception.assert_called()
         self.assertFalse(self.r.remote_access_update_event.send.called)
+
+    def test_get_device_uuid(self):
+        self._init_context()
+        with patch('cleep.core.CleepConf') as cleep_conf_mock:
+            cleep_conf_mock.return_value.get_device_uuid.return_value = 'uuid-1234'
+
+            self.assertEqual(self.r.get_device_uuid(), 'uuid-1234')
+
+        cleep_conf_mock.assert_called_once_with(self.r.cleep_filesystem)
+
+    def test_gateway_token_generated_and_persisted(self):
+        self._init_context()
+        self.r._has_config_field = Mock(return_value=True)
+        self.r._get_config_field = Mock(return_value=None)
+        self.r._set_config_field = Mock(return_value=True)
+
+        access = self.r.get_gateway_access()
+
+        token = self.r._set_config_field.call_args[0][1]
+        self.assertTrue(token)
+        self.r._set_config_field.assert_called_once_with('gatewaytoken', token)
+        self.assertEqual(
+            access,
+            {
+                'token': token,
+                'header_auth': 'X-Cleep-Gateway-Auth',
+                'header_target': 'X-Cleep-Gateway-Target',
+                'peers_path': '/gw/_peers',
+            },
+        )
+
+    def test_gateway_token_returned_when_already_set(self):
+        self._init_context()
+        self.r._has_config_field = Mock(return_value=True)
+        self.r._get_config_field = Mock(return_value='existing-token')
+        self.r._set_config_field = Mock()
+
+        self.assertEqual(self.r.get_gateway_access()['token'], 'existing-token')
+        self.assertFalse(self.r._set_config_field.called)
+
+    def test_gateway_token_persist_failure(self):
+        self._init_context()
+        self.r._has_config_field = Mock(return_value=True)
+        self.r._get_config_field = Mock(return_value=None)
+        self.r._set_config_field = Mock(return_value=False)
+
+        self.assertIsNone(self.r.get_gateway_access())
+
+    def test_list_gateway_peers_filters_and_normalizes(self):
+        self._init_context()
+        self.r.get_device_uuid = Mock(return_value='self-uuid')
+        peers_data = {
+            'good-uuid': {
+                'hostname': 'pi',
+                'ip': '192.168.1.10',
+                'port': 80,
+                'ssl': 1,
+                'auth': 0,
+                'online': True,
+            },
+            'desktop-uuid': {'hostname': 'desktop', 'cleepdesktop': True},
+            'self-uuid': {'hostname': 'me'},
+            'garbage-uuid': 'not-a-dict',
+        }
+        self.r.send_command = Mock(
+            return_value=MessageResponse(error=False, data=peers_data, message='')
+        )
+
+        peers = self.r._list_gateway_peers()
+
+        self.r.send_command.assert_called_once_with('get_peers', 'cleepbus')
+        self.assertEqual(
+            peers,
+            [
+                {
+                    'uuid': 'good-uuid',
+                    'hostname': 'pi',
+                    'ip': '192.168.1.10',
+                    'port': 80,
+                    'ssl': True,
+                    'auth': False,
+                    'online': True,
+                    'cleepdesktop': False,
+                }
+            ],
+        )
+
+    def test_list_gateway_peers_without_self_uuid_keeps_all_peers(self):
+        self._init_context()
+        self.r.get_device_uuid = Mock(return_value=None)
+        self.r.send_command = Mock(
+            return_value=MessageResponse(
+                error=False, data={'self-uuid': {'hostname': 'me'}}, message=''
+            )
+        )
+
+        self.assertEqual(len(self.r._list_gateway_peers()), 1)
+
+    def test_list_gateway_peers_bad_responses(self):
+        self._init_context()
+        self.r.get_device_uuid = Mock(return_value='self-uuid')
+        for resp in (
+            None,
+            MessageResponse(error=True, data=None, message='err'),
+            MessageResponse(error=False, data=['not', 'a', 'dict'], message=''),
+        ):
+            self.r.send_command = Mock(return_value=resp)
+            self.assertEqual(self.r._list_gateway_peers(), [])
+
+    def test_setup_lan_gateway_registers_handler_once(self):
+        self._init_context()
+        self.r._has_config_field = Mock(return_value=True)
+        self.r._get_config_field = Mock(return_value='tok')
+        self.r.get_device_uuid = Mock(return_value='self-uuid')
+        handler = Mock()
+        with patch('cleep.libs.internals.gateway_proxy.build_gateway_handler', return_value=handler) as build, \
+                patch('cleep.rpcserver.register_gateway_handler') as register:
+            self.r._setup_lan_gateway()
+            self.r._setup_lan_gateway()
+
+        build.assert_called_once()
+        register.assert_called_once_with(handler)
+        kwargs = build.call_args[1]
+        self.assertEqual(kwargs['auth_header'], 'X-Cleep-Gateway-Auth')
+        self.assertEqual(kwargs['target_header'], 'X-Cleep-Gateway-Target')
+        self.assertEqual(kwargs['peers_path'], '/gw/_peers')
+        self.assertEqual(kwargs['get_token'](), 'tok')
+        self.assertEqual(kwargs['get_self_uuid'](), 'self-uuid')
+        self.assertIs(kwargs['logger'], self.r.logger)
+        self.assertFalse(kwargs['is_tunnel_open']())
+        self.r._CleepRemoteAccessModule__published_public_url = 'http://remote.url'
+        self.assertTrue(kwargs['is_tunnel_open']())
+
+    def test_setup_lan_gateway_token_missing(self):
+        self._init_context()
+        self.r._has_config_field = Mock(return_value=False)
+        with patch('cleep.libs.internals.gateway_proxy.build_gateway_handler') as build, \
+                patch('cleep.rpcserver.register_gateway_handler'):
+            self.r._setup_lan_gateway()
+
+        self.assertIsNone(build.call_args[1]['get_token']())
+
+    def test_teardown_lan_gateway_unregisters_handler(self):
+        self._init_context()
+        self.r._has_config_field = Mock(return_value=True)
+        self.r._get_config_field = Mock(return_value='tok')
+        handler = Mock()
+        with patch('cleep.libs.internals.gateway_proxy.build_gateway_handler', return_value=handler), \
+                patch('cleep.rpcserver.register_gateway_handler'), \
+                patch('cleep.rpcserver.unregister_gateway_handler') as unregister:
+            self.r._setup_lan_gateway()
+            self.r._teardown_lan_gateway()
+            self.r._teardown_lan_gateway()
+
+        unregister.assert_called_once_with(handler)
+
+    def test_teardown_lan_gateway_without_setup_is_noop(self):
+        self._init_context()
+        with patch('cleep.rpcserver.unregister_gateway_handler') as unregister:
+            self.r._teardown_lan_gateway()
+
+        self.assertFalse(unregister.called)
+
+    def test_on_stop_tears_down_gateway(self):
+        self._init_context()
+        self.r._teardown_lan_gateway = Mock()
+
+        self.r._on_stop()
+
+        self.r._teardown_lan_gateway.assert_called_once_with()
+
+    def test_register_remote_access_url_payload_none(self):
+        self._init_context()
+        self.r.send_command = Mock(
+            return_value=MessageResponse(error=False, data=None, message='')
+        )
+        self.r.get_gateway_peers = Mock(return_value=[])
+        self.r.remote_access_update_event = Mock()
+
+        self.assertTrue(self.r.register_remote_access_url('http://remote.url'))
+
+        self.r.remote_access_update_event.send.assert_called_once_with(
+            params={'urls': {}, 'peers': []}
+        )
+
+    def test_register_remote_access_url_payload_bad_urls_type(self):
+        self._init_context()
+        self.r.send_command = Mock(
+            return_value=MessageResponse(
+                error=False, data={'urls': ['bad'], 'changed': True}, message=''
+            )
+        )
+        self.r.get_gateway_peers = Mock(return_value=[])
+        self.r.remote_access_update_event = Mock()
+
+        self.assertTrue(self.r.register_remote_access_url('http://remote.url'))
+
+        self.r.remote_access_update_event.send.assert_called_once_with(
+            params={'urls': {}, 'peers': []}
+        )
+
+    def test_register_remote_access_url_payload_bare_map(self):
+        self._init_context()
+        bare = {'dummycleepremoteaccess': 'http://remote.url'}
+        self.r.send_command = Mock(
+            return_value=MessageResponse(error=False, data=bare, message='')
+        )
+        self.r.get_gateway_peers = Mock(return_value=[])
+        self.r.remote_access_update_event = Mock()
+
+        self.assertTrue(self.r.register_remote_access_url('http://remote.url'))
+
+        self.r.remote_access_update_event.send.assert_called_once_with(
+            params={'urls': bare, 'peers': []}
+        )
+
+    def test_register_remote_access_url_peers_none_omitted(self):
+        self._init_context()
+        self.r.send_command = Mock(
+            return_value=MessageResponse(
+                error=False, data={'urls': {'a': 'b'}, 'changed': True}, message=''
+            )
+        )
+        self.r.get_gateway_peers = Mock(return_value=None)
+        self.r.remote_access_update_event = Mock()
+
+        self.assertTrue(self.r.register_remote_access_url('http://remote.url'))
+
+        self.r.remote_access_update_event.send.assert_called_once_with(
+            params={'urls': {'a': 'b'}}
+        )
+
+    def test_register_remote_access_url_peers_failure_still_sends_event(self):
+        self._init_context()
+        self.r.send_command = Mock(
+            return_value=MessageResponse(
+                error=False, data={'urls': {'a': 'b'}, 'changed': True}, message=''
+            )
+        )
+        self.r.get_gateway_peers = Mock(side_effect=Exception('peers boom'))
+        self.r.remote_access_update_event = Mock()
+
+        self.assertTrue(self.r.register_remote_access_url('http://remote.url'))
+
+        self.r.remote_access_update_event.send.assert_called_once_with(
+            params={'urls': {'a': 'b'}}
+        )
+
+    def test_register_remote_access_url_event_send_failure_still_true(self):
+        self._init_context()
+        self.r.send_command = Mock(
+            return_value=MessageResponse(
+                error=False, data={'urls': {'a': 'b'}, 'changed': True}, message=''
+            )
+        )
+        self.r.get_gateway_peers = Mock(return_value=[])
+        self.r.remote_access_update_event = Mock()
+        self.r.remote_access_update_event.send.side_effect = Exception('send boom')
+
+        self.assertTrue(self.r.register_remote_access_url('http://remote.url'))
+        self.assertEqual(self.r.get_published_public_url(), 'http://remote.url')
+        self.assertFalse(self.crash_report.report_exception.called)

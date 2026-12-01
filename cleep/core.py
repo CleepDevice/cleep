@@ -529,6 +529,7 @@ class Cleep(BusClient):
                 "push",
                 "on_event",
                 "get_env",
+                "get_device_uuid",
                 "send_command_from_request",
                 "send_event_from_request",
                 "send_command_advanced",

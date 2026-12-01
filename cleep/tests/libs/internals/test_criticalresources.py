@@ -7,7 +7,7 @@ import unittest
 import logging
 import time
 from threading import Event
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from cleep.libs.internals.criticalresources import CriticalResources
 from cleep.libs.internals.resource_catalog import (
@@ -302,6 +302,196 @@ class CriticalResourcesTests(unittest.TestCase):
         self.tf.create_task = bad_create_task
         self.c.acquire(make_session("a", AUDIO_PLAYBACK))
         self.assertTrue(crash.report_exception.called)
+
+    def _denied_reasons(self):
+        return [e[3] for e in self.events if e[0] == "denied"]
+
+    def test_acquire_unknown_resource_denied(self):
+        self.c.register("a", self._handlers("a"))
+        self.c.acquire(make_session("a", "nope.resource"))
+        self.assertEqual(self._denied_reasons(), [ResourceDenyReason.UNKNOWN_RESOURCE])
+
+    def test_acquire_unregistered_module_denied(self):
+        handlers = self._handlers("ghost")
+        self.c.acquire(make_session("ghost", AUDIO_PLAYBACK))
+        # no handlers registered: nothing dispatched, nothing granted
+        self.assertEqual(self.events, [])
+        self.assertIsNone(self.c.resources[AUDIO_PLAYBACK]["holder"])
+
+        # NOT_REGISTERED is reported through the dispatcher
+        with patch.object(self.c, "_dispatch") as dispatch:
+            self.c.acquire(make_session("ghost", AUDIO_PLAYBACK))
+        self.assertEqual(dispatch.call_args[0][1], "on_denied")
+        self.assertEqual(dispatch.call_args[0][3], ResourceDenyReason.NOT_REGISTERED)
+        self.assertTrue(handlers)
+
+    def test_is_resource_permanently_acquired_unknown(self):
+        with self.assertRaises(Exception) as cm:
+            self.c.is_resource_permanently_acquired("nope")
+        self.assertIn("does not exists", str(cm.exception))
+
+    def test_is_resource_permanently_acquired_false(self):
+        self.assertFalse(self.c.is_resource_permanently_acquired(AUDIO_PLAYBACK))
+
+    def test_is_resource_referenced(self):
+        self.assertTrue(self.c.is_resource_referenced(AUDIO_PLAYBACK))
+        self.assertFalse(self.c.is_resource_referenced("nope"))
+
+    def test_release_session_not_held(self):
+        self.c.register("a", self._handlers("a"))
+        self.assertFalse(self.c.release(make_session("a", AUDIO_PLAYBACK)))
+
+    def test_release_by_module_without_resource_name(self):
+        self.c.register("a", self._handlers("a"))
+        self.c.acquire(make_session("a", AUDIO_PLAYBACK))
+        self.assertTrue(self.c.release_by_module("a"))
+        self.assertIsNone(self.c.resources[AUDIO_PLAYBACK]["holder"])
+
+    def test_release_by_module_holds_nothing(self):
+        self.c.register("a", self._handlers("a"))
+        self.assertFalse(self.c.release_by_module("a"))
+
+    def test_find_holder_session_skips_unknown_session_and_other_resource(self):
+        self.c.register("a", self._handlers("a"))
+        session = make_session("a", AUDIO_PLAYBACK)
+        self.c.acquire(session)
+        self.assertIsNone(self.c._find_holder_session("a", AUDIO_CAPTURE))
+        self.c._sessions.clear()
+        self.assertIsNone(self.c._find_holder_session("a", None))
+
+    def test_register_reclaim_resources_alias(self):
+        self.c.register(
+            "mic", self._handlers("mic"), reclaim_resources=[AUDIO_CAPTURE]
+        )
+        self.assertTrue(self.c.is_resource_permanently_acquired(AUDIO_CAPTURE))
+        self.assertEqual(self.c.resources[AUDIO_CAPTURE]["holder"], "mic")
+
+    def test_register_permanent_same_module_twice(self):
+        self.c.register(
+            "mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,)
+        )
+        self.c.register(
+            "mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,)
+        )
+        self.assertEqual(self.c.resources[AUDIO_CAPTURE]["reclaim_module"], "mic")
+
+    def test_get_status_with_waiter(self):
+        self.c.register("a", self._handlers("a"))
+        self.c.register("b", self._handlers("b"))
+        self.c.acquire(make_session("a", AUDIO_PLAYBACK))
+        waiter = make_session("b", AUDIO_PLAYBACK)
+        self.c.acquire(waiter)
+        status = self.c.get_status()
+        self.assertEqual(status[AUDIO_PLAYBACK]["waiting"], [waiter.session_id])
+        self.assertIsInstance(status[AUDIO_PLAYBACK]["holder_priority"], int)
+        self.assertIsNone(status[AUDIO_CAPTURE]["holder_priority"])
+
+    def test_enqueue_waiter_twice_no_duplicate(self):
+        self.c.register("a", self._handlers("a"))
+        self.c.register("b", self._handlers("b"))
+        self.c.acquire(make_session("a", AUDIO_PLAYBACK))
+        waiter = make_session("b", AUDIO_PLAYBACK)
+        self.c.acquire(waiter)
+        self.c.acquire(waiter)
+        self.assertEqual(len(self.c.resources[AUDIO_PLAYBACK]["wait_queue"]), 1)
+
+    def test_acquire_zero_timeout_steals_immediately(self):
+        self.c.register("a", self._handlers("a"))
+        self.c.register("b", self._handlers("b"))
+        self.c.acquire(make_session("a", AUDIO_PLAYBACK))
+        self.c.acquire(make_session("b", AUDIO_PLAYBACK, timeout_s=0))
+        self.assertEqual(self.c.resources[AUDIO_PLAYBACK]["holder"], "b")
+        revoked = [e for e in self.events if e[0] == "revoked"]
+        self.assertTrue(revoked[-1][3])
+
+    def test_steal_unknown_session_is_noop(self):
+        self.c.register("a", self._handlers("a"))
+        self.c._on_steal_timeout("unknown-session")
+        self.assertEqual(self.events, [])
+
+    def test_steal_when_holder_released_grants_waiter(self):
+        self.c.register("a", self._handlers("a"))
+        self.c.register("b", self._handlers("b"))
+        self.c.acquire(make_session("a", AUDIO_PLAYBACK))
+        waiter = make_session("b", AUDIO_PLAYBACK, timeout_s=1.0)
+        self.c.acquire(waiter)
+        # holder vanishes without scheduling (e.g. state cleared externally)
+        state = self.c.resources[AUDIO_PLAYBACK]
+        state["holder"] = None
+        state["holder_session_id"] = None
+        state["holder_priority"] = None
+        self.tf.timers[-1].fire()
+        self.assertEqual(state["holder"], "b")
+
+    def test_steal_holder_session_unknown(self):
+        self.c.register("a", self._handlers("a"))
+        self.c.register("b", self._handlers("b"))
+        holder = make_session("a", AUDIO_PLAYBACK)
+        self.c.acquire(holder)
+        waiter = make_session("b", AUDIO_PLAYBACK, timeout_s=1.0)
+        self.c.acquire(waiter)
+        self.c._sessions.pop(holder.session_id)
+        self.tf.timers[-1].fire()
+        self.assertEqual(self.c.resources[AUDIO_PLAYBACK]["holder"], "b")
+        self.assertFalse([e for e in self.events if e[0] == "revoked"])
+
+    def test_steal_skips_resources_held_by_self(self):
+        self.c.register("b", self._handlers("b"))
+        self.c.register("a", self._handlers("a"))
+        self.c.acquire(make_session("b", AUDIO_CAPTURE))
+        self.c.acquire(make_session("a", AUDIO_PLAYBACK))
+        waiter = make_session("b", (AUDIO_CAPTURE, AUDIO_PLAYBACK), timeout_s=1.0)
+        self.c.acquire(waiter)
+        self.tf.timers[-1].fire()
+        self.assertEqual(self.c.resources[AUDIO_PLAYBACK]["holder"], "b")
+        self.assertEqual(self.c.resources[AUDIO_CAPTURE]["holder"], "b")
+
+    def test_dispatch_missing_handler_or_module(self):
+        self.c.register("a", self._handlers("a"))
+        self.c._dispatch("unknown", "on_granted", None)
+        del self.c.handlers["a"]["on_denied"]
+        self.c._dispatch("a", "on_denied", None)
+        self.assertEqual(self.events, [])
+
+    def test_legacy_register_resource_unknown(self):
+        with self.assertRaises(Exception) as cm:
+            self.c.register_resource("test", "nope", Mock(), Mock())
+        self.assertIn("does not exists", str(cm.exception))
+
+    def test_legacy_register_resource_bad_callbacks(self):
+        with self.assertRaises(Exception) as cm:
+            self.c.register_resource("test", AUDIO_PLAYBACK, None, Mock())
+        self.assertIn("Callbacks must be functions", str(cm.exception))
+
+    def test_legacy_release_unknown(self):
+        with self.assertRaises(Exception):
+            self.c.release_resource("test", "nope")
+
+    def test_legacy_handlers_revoke_and_deny(self):
+        acquired = Mock()
+        need_release = Mock()
+        self.c.register_resource("test", AUDIO_PLAYBACK, acquired, need_release)
+        self.c.register("other", self._handlers("other"))
+        self.c.acquire_resource("test", AUDIO_PLAYBACK)
+        # waiter asks holder to release -> on_revoke_requested
+        self.c.acquire(make_session("other", AUDIO_PLAYBACK, timeout_s=1.0))
+        need_release.assert_called_with(AUDIO_PLAYBACK)
+        # forced steal -> on_revoked
+        need_release.reset_mock()
+        self.tf.timers[-1].fire()
+        need_release.assert_called_with(AUDIO_PLAYBACK)
+        # denied (unknown resource) -> legacy on_denied only logs
+        self.c.acquire(make_session("test", "nope.resource"))
+
+    def test_legacy_register_permanent(self):
+        acquired = Mock()
+        self.c.register_resource(
+            "test", AUDIO_CAPTURE, acquired, Mock(), permanent=True
+        )
+        acquired.assert_called_with(AUDIO_CAPTURE)
+        self.assertTrue(self.c.is_resource_permanently_acquired(AUDIO_CAPTURE))
+        # same module can re-register permanent
+        self.c.register_resource("test", AUDIO_CAPTURE, acquired, Mock(), True)
 
 
 class CriticalResourcesRealTaskFactoryTests(unittest.TestCase):

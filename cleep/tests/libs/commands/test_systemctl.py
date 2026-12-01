@@ -10,9 +10,11 @@ import logging
 from cleep.libs.tests.common import get_log_level
 from unittest.mock import Mock, patch
 import datetime
-from dateutil.tz import tzlocal
+from datetime import timezone, timedelta
 from copy import deepcopy
 from cleep.libs.tests.common import AnyArg
+
+CET = timezone(timedelta(hours=1))
 
 LOG_LEVEL = get_log_level()
 
@@ -283,7 +285,9 @@ class SystemctlTests(unittest.TestCase):
 
     @patch("cleep.libs.commands.systemctl.datetime")
     def test_get_service_status_active(self, datetime_mock):
-        datetime_mock.utcnow.return_value = datetime.datetime(2025, 3, 11, 14, 9, 35, 0)
+        datetime_mock.now.return_value = datetime.datetime(
+            2025, 3, 11, 14, 9, 35, 0, tzinfo=timezone.utc
+        )
         self.lib.command = Mock(
             return_value=self.__make_cmd_resp(stdout=SYSTEMCTL_SHOW_OUTPUT)
         )
@@ -298,7 +302,7 @@ class SystemctlTests(unittest.TestCase):
                 "substate": "running",
                 "pid": 30994,
                 "path": "/etc/systemd/system/ngrok.service",
-                "start": datetime.datetime(2025, 3, 11, 9, 49, 35, tzinfo=tzlocal()),
+                "start": datetime.datetime(2025, 3, 11, 9, 49, 35, tzinfo=CET),
                 "stop": None,
                 "restarts": 0,
                 "runtime": 19200,
@@ -309,7 +313,9 @@ class SystemctlTests(unittest.TestCase):
 
     @patch("cleep.libs.commands.systemctl.datetime")
     def test_get_service_status_inactive(self, datetime_mock):
-        datetime_mock.utcnow.return_value = datetime.datetime(2025, 3, 11, 14, 9, 35, 0)
+        datetime_mock.now.return_value = datetime.datetime(
+            2025, 3, 11, 14, 9, 35, 0, tzinfo=timezone.utc
+        )
         systemctl_show_output = deepcopy(SYSTEMCTL_SHOW_OUTPUT)
         systemctl_show_output[194] = "ActiveState=inactive"
         systemctl_show_output[196] = "SubState=dead"
@@ -327,8 +333,8 @@ class SystemctlTests(unittest.TestCase):
                 "substate": "dead",
                 "pid": 30994,
                 "path": "/etc/systemd/system/ngrok.service",
-                "start": datetime.datetime(2025, 3, 11, 9, 49, 35, tzinfo=tzlocal()),
-                "stop": datetime.datetime(2025, 3, 11, 10, 49, 12, tzinfo=tzlocal()),
+                "start": datetime.datetime(2025, 3, 11, 9, 49, 35, tzinfo=CET),
+                "stop": datetime.datetime(2025, 3, 11, 10, 49, 12, tzinfo=CET),
                 "restarts": 0,
                 "runtime": 19200,
                 "command": "/var/opt/cleep/modules/bin/ngrok/ngrok service run --config /var/opt/cleep/modules/bin/ngrok/ngrok.yml",
@@ -400,31 +406,32 @@ class SystemctlTests(unittest.TestCase):
         result = self.lib.get_service_logs("service", minutes=10, lines=5, errors=True)
         logging.debug("Result: %s", result)
 
+        # Timestamps are UTC-naive (from __REALTIME_TIMESTAMP), independent of host TZ
         self.assertListEqual(
             result,
             [
                 (
-                    datetime.datetime(2025, 3, 11, 16, 6, 51),
+                    datetime.datetime(2025, 3, 11, 15, 6, 51),
                     "warn",
                     't=2025-03-11T16:06:51+0100 lvl=warn msg="tunnel not found" pg=/api/tunnels/cleep id=df87d3495ef29edf name=cleep',
                 ),
                 (
-                    datetime.datetime(2025, 3, 11, 16, 6, 51),
+                    datetime.datetime(2025, 3, 11, 15, 6, 51),
                     "info",
                     "t=2025-03-11T16:06:51+0100 lvl=info msg=end pg=/api/tunnels/cleep id=df87d3495ef29edf status=404 dur=896.662µs",
                 ),
                 (
-                    datetime.datetime(2025, 3, 11, 16, 6, 51),
+                    datetime.datetime(2025, 3, 11, 15, 6, 51),
                     "info",
                     't=2025-03-11T16:06:51+0100 lvl=warn msg="tunnel not found" pg=/api/tunnels/cleep id=df87d3495ef29edf name=cleep',
                 ),
                 (
-                    datetime.datetime(2025, 3, 11, 16, 6, 51),
+                    datetime.datetime(2025, 3, 11, 15, 6, 51),
                     "info",
                     "t=2025-03-11T16:06:51+0100 lvl=info msg=start pg=/api/tunnels/cleep id=df87d3495ef29edf",
                 ),
                 (
-                    datetime.datetime(2025, 3, 11, 16, 6, 49),
+                    datetime.datetime(2025, 3, 11, 15, 6, 49),
                     "warn",
                     't=2025-03-11T16:06:49+0100 lvl=warn msg="tunnel not found" pg=/api/tunnels/cleep id=febb4b78fc6556a0 name=cleep',
                 ),

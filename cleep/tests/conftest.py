@@ -4,6 +4,8 @@ import warnings
 
 import pytest
 
+pytest_plugins = ("cleep.libs.tests.fixtures",)
+
 
 def pytest_configure(config):
     # Register here so functional marks work even if repo-root pytest.ini is stale

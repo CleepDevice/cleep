@@ -14,6 +14,11 @@ class Systemctl(Console):
 
     CMD_SYSTEMCTL = "/usr/bin/systemctl"
     CMD_JOURNALCTL = "/usr/bin/journalctl"
+    # dateutil does not know CET/CEST abbreviations on all hosts (CI is often UTC).
+    _TZINFOS = {
+        "CET": 3600,
+        "CEST": 7200,
+    }
 
     PRIORITIES = [
         "emergency",
@@ -63,9 +68,10 @@ class Systemctl(Console):
 
         keys = self.__parse_show_stdout(stdout)
         state = keys.get("ActiveState", "")
-        now_tz = datetime.utcnow().replace(tzinfo=timezone.utc)
+        now_tz = datetime.now(timezone.utc)
         start = self.__parse_datetime(keys.get("ActiveEnterTimestamp", ""), now_tz)
-        runtime = (now_tz-start).seconds
+        start_utc = start.astimezone(timezone.utc) if getattr(start, "tzinfo", None) else now_tz
+        runtime = int((now_tz - start_utc).total_seconds())
         exec_start = self.__parse_execstart_field(keys.get("ExecStart", ""))
         command = exec_start.get("argv[]", None)
 
@@ -147,7 +153,10 @@ class Systemctl(Console):
             lines = json.loads("["+','.join(stdout)+"]")
             for line in lines:
                 timestamp = self.__parse_integer(line.get("__REALTIME_TIMESTAMP", "0"))
-                dt = datetime.fromtimestamp(timestamp // 1000000)
+                # UTC naive: portable across CI host TZ vs device TZ
+                dt = datetime.fromtimestamp(timestamp // 1000000, tz=timezone.utc).replace(
+                    tzinfo=None
+                )
                 priority = self.__parse_integer(line.get("PRIORITY"))
                 output.append((dt, Systemctl.PRIORITIES[priority], line.get("MESSAGE")))
             return output
@@ -218,8 +227,11 @@ class Systemctl(Console):
             datetime: parsed datetime or default if unable to parse string
         """
         try:
-            return du_parse(string)
-        except:
+            dt = du_parse(string, tzinfos=Systemctl._TZINFOS)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt
+        except Exception:
             self.logger.trace('Unable to parse string "%s" as datetime', string)
             return default
 

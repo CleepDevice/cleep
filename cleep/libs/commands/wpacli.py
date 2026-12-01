@@ -192,11 +192,11 @@ class Wpacli(AdvancedConsole):
                 # encryption
                 flags = groups[3].lower()
                 encryption = WpaSupplicantConf.ENCRYPTION_TYPE_UNKNOWN
-                if flags.find("wpa2"):
+                if "wpa2" in flags:
                     encryption = WpaSupplicantConf.ENCRYPTION_TYPE_WPA2
-                elif flags.find("wpa"):
+                elif "wpa" in flags:
                     encryption = WpaSupplicantConf.ENCRYPTION_TYPE_WPA
-                elif flags.find("wep"):
+                elif "wep" in flags:
                     encryption = WpaSupplicantConf.ENCRYPTION_TYPE_WEP
                 else:
                     encryption = WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED
