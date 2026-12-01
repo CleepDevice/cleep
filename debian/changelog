@@ -10,6 +10,7 @@ cleep (0.2.0) unstable; urgency=low
 - Updated deps: sentry-sdk 1.45.1 (CVE-2024-40647)
 - Updated deps: gevent 26.7.0 prebuild + greenlet 3.2.5 (CVE-2023-41419; last gevent on Python 3.9)
 - Updated deps: zope.interface 7.2, zope.event 5.1, netifaces2 0.0.22, python-dateutil 2.9.0.post0, simplejson 3.20.2, certifi 2026.10.23
+- Updated deps: setuptools<82 (gevent.monkey / pkg_resources; owned by core requirements, not CI)
 - Updated test deps: coverage 7.10.7, responses 0.26.3
 - Added core: improve cache disabling when needed (cleepapp-developer)
 - Added core: authenticated GET /firmware/<app>/<file> for installed Pico packages (path-safe)

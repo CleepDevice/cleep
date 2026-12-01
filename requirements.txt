@@ -1,5 +1,7 @@
 bottle==0.13.4
 gevent @ https://github.com/CleepDevice/cleep-libs-prebuild/raw/main/gevent/bullseye/gevent-26.7.0-cp39-cp39-linux_armv7l.whl
+# setuptools<82 keeps pkg_resources for gevent.monkey.patch_all()
+setuptools<82
 zope.interface==7.2
 zope.event==5.1
 greenlet==3.2.5
