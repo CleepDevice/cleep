@@ -17,7 +17,11 @@ class ConfigTxtFunctionalTests(unittest.TestCase):
 
     def setUp(self):
         setup_functional(self)
-        TestLib.require_path(ConfigTxt.CONF)
+        TestLib.require_path_or_skip(
+            self,
+            ConfigTxt.CONF,
+            "%s not present (Pi boot layout; mount host /boot in CI)" % ConfigTxt.CONF,
+        )
         self.conf = ConfigTxt(cleep_filesystem(), backup=False)
 
     def test_exists_and_read_content(self):

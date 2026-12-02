@@ -57,24 +57,31 @@ class Ip(AdvancedConsole):
             }
 
         """
+        # \d+ : iface indices go past 9; \S+ : docker veth names like eth0@if42
         results = self.find(
             '%s addr' % self._command,
-            r'\d:\s+(\w+):.*|inet\s+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\/(\d+).*|inet6\s+(\w{1,4}::\w{1,4}:\w{1,4}:\w{1,4}:\w{1,4})\/(\d+).*|link\/ether\s+(\w{2}:\w{2}:\w{2}:\w{2}:\w{2}:\w{2})'
+            r'^\d+:\s+\S+:.*$'
+            r'|inet6\s+([0-9a-fA-F:]+)\/(\d+).*'
+            r'|inet\s+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\/(\d+).*'
+            r'|link\/ether\s+(\w{2}:\w{2}:\w{2}:\w{2}:\w{2}:\w{2})',
+            options=re.UNICODE | re.MULTILINE,
         )
         self.logger.trace('Results: %s' % results)
 
-        index = 1
         entry = None
         entries = {}
         for group, groups in results:
             groups = list(filter(lambda v: v is not None, groups))
             group = group.strip()
 
-            if group.startswith('%s:' % index):
-                index += 1
+            # Interface header: "<idx>: <name>..." — name may include @ifN (docker)
+            iface_header = re.match(r'^(\d+):\s+([^:\s@]+)(?:@[^:\s]+)?', group)
+            if iface_header:
+                iface_name = iface_header.group(2)
                 # drop lo interface
-                if groups[0] == 'lo':
+                if iface_name == 'lo':
                     self.logger.trace('Drop lo interface')
+                    entry = None
                     continue
 
                 # save previous entry
@@ -82,9 +89,9 @@ class Ip(AdvancedConsole):
                     self.logger.trace('Save entry in entries')
                     entries[entry['interface']] = entry
 
-                # new entry
+                # new entry (@peer suffix already stripped in iface_name)
                 entry = {
-                    'interface': groups[0],
+                    'interface': iface_name,
                     'ipv4': None,
                     'netmask': None,
                     'ipv6': None,

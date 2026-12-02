@@ -63,22 +63,26 @@ class Cmdline(Console):
                         self.logger.trace('device=%s' % device)
                         root_device = device[u'device']
 
-                    #get file system infos
-                    drives = self.lsblk.get_drives()
+                    # Partition device name (mmcblk0p2 / sda2 / nvme0n1p2)
+                    part_name = root_device.replace(u'/dev/', u'')
+                    self.root_partition = part_name
 
-                    #save data
-                    self.root_drive = root_device.replace(u'/dev/', u'')
-                    self.root_partition = None
-                    for drive, partition in drives.items():
-                        if self.root_drive.find(drive)!=-1:
-                            self.root_partition = partition
+                    # Parent drive from lsblk tree (mmcblk0 / sda / nvme0n1)
+                    self.root_drive = None
+                    devices = self.lsblk.get_devices_infos()
+                    for drive, parts in devices.items():
+                        if part_name in parts:
+                            self.root_drive = drive
                             break
+                    if self.root_drive is None:
+                        # Root is the disk itself, or lsblk did not list it
+                        self.root_drive = part_name
 
         self.timestamp = time.time()
 
     def get_root_drive(self):
         """
-        Return root drive
+        Return root drive (disk name, e.g. mmcblk0)
 
         Returns:
             string: root drive
@@ -88,7 +92,7 @@ class Cmdline(Console):
 
     def get_root_partition(self):
         """
-        Return root partition
+        Return root partition (device name, e.g. mmcblk0p2)
 
         Returns:
             string: root partition

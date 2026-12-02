@@ -132,6 +132,17 @@ class TestLib():
             )
 
     @staticmethod
+    def require_path_or_skip(test_case, path, reason=None):
+        """
+        Skip when a CleepOS/Pi layout path is absent (Docker CI without host file).
+        Use require_path() when absence must fail the suite.
+        """
+        if not os.path.exists(path):
+            test_case.skipTest(
+                reason or '%s not present on this host' % path
+            )
+
+    @staticmethod
     def mock_urllib3(request_response, request_side_effect=None):
         """
         Mock urllib3

@@ -17,7 +17,11 @@ class CmdlineTxtFunctionalTests(unittest.TestCase):
 
     def setUp(self):
         setup_functional(self)
-        TestLib.require_path(CmdlineTxt.CONF)
+        TestLib.require_path_or_skip(
+            self,
+            CmdlineTxt.CONF,
+            "%s not present (Pi boot layout; mount host /boot in CI)" % CmdlineTxt.CONF,
+        )
         self.conf = CmdlineTxt(cleep_filesystem())
 
     def test_exists_and_read_content(self):

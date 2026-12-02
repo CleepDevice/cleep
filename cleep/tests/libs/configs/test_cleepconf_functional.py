@@ -16,7 +16,11 @@ class CleepConfFunctionalTests(unittest.TestCase):
 
     def setUp(self):
         setup_functional(self)
-        TestLib.require_path(CleepConf.CONF)
+        TestLib.require_path_or_skip(
+            self,
+            CleepConf.CONF,
+            "%s not present (CleepOS layout; mount host /etc/cleep in CI)" % CleepConf.CONF,
+        )
         self.conf = CleepConf(cleep_filesystem())
 
     def test_as_dict_contract(self):

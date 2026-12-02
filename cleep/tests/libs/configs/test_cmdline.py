@@ -54,7 +54,13 @@ class CmdlineTest(unittest.TestCase):
         self.blkid_mock.get_device_by_partuuid.return_value = data
         self.c.blkid = self.blkid_mock
         self.lsblk_mock = Mock()
-        self.lsblk_mock.get_drives.return_value = {'mmcblk0p1': '/boot', 'mmcblk0p2': '/'}
+        self.lsblk_mock.get_devices_infos.return_value = {
+            'mmcblk0': {
+                'mmcblk0': {'name': 'mmcblk0', 'partition': False},
+                'mmcblk0p1': {'name': 'mmcblk0p1', 'partition': True},
+                'mmcblk0p2': {'name': 'mmcblk0p2', 'partition': True},
+            }
+        }
         self.c.lsblk = self.lsblk_mock
 
     def tearDown(self):
@@ -62,10 +68,10 @@ class CmdlineTest(unittest.TestCase):
             os.remove('%s' % self.FILE_NAME)
 
     def test_get_root_drive(self):
-        self.assertEqual(self.c.get_root_drive(), 'mmcblk0p2', 'Invalid returned root driver')
+        self.assertEqual(self.c.get_root_drive(), 'mmcblk0', 'Invalid returned root drive')
 
     def test_get_root_partition(self):
-        self.assertEqual(self.c.get_root_partition(), '/', 'Invalid returned root partition')
+        self.assertEqual(self.c.get_root_partition(), 'mmcblk0p2', 'Invalid returned root partition')
 
 
 
@@ -107,7 +113,13 @@ class CmdlineWithPartuuidTest(unittest.TestCase):
         self.blkid_mock.get_device_by_partuuid.return_value = data
         self.c.blkid = self.blkid_mock
         self.lsblk_mock = Mock()
-        self.lsblk_mock.get_drives.return_value = {'mmcblk0p1': '/boot', 'mmcblk0p2': '/'}
+        self.lsblk_mock.get_devices_infos.return_value = {
+            'mmcblk0': {
+                'mmcblk0': {'name': 'mmcblk0', 'partition': False},
+                'mmcblk0p1': {'name': 'mmcblk0p1', 'partition': True},
+                'mmcblk0p2': {'name': 'mmcblk0p2', 'partition': True},
+            }
+        }
         self.c.lsblk = self.lsblk_mock
 
     def tearDown(self):
@@ -115,10 +127,10 @@ class CmdlineWithPartuuidTest(unittest.TestCase):
             os.remove('%s' % self.FILE_NAME)
 
     def test_get_root_drive(self):
-        self.assertEqual(self.c.get_root_drive(), 'mmcblk0p2', 'Invalid returned root driver')
+        self.assertEqual(self.c.get_root_drive(), 'mmcblk0', 'Invalid returned root drive')
 
     def test_get_root_partition(self):
-        self.assertEqual(self.c.get_root_partition(), '/', 'Invalid returned root partition')
+        self.assertEqual(self.c.get_root_partition(), 'mmcblk0p2', 'Invalid returned root partition')
 
 
 
@@ -160,7 +172,13 @@ class CmdlineWithUuidTest(unittest.TestCase):
         self.blkid_mock.get_device_by_partuuid.return_value = data
         self.c.blkid = self.blkid_mock
         self.lsblk_mock = Mock()
-        self.lsblk_mock.get_drives.return_value = {'mmcblk0p1': '/boot', 'mmcblk0p2': '/'}
+        self.lsblk_mock.get_devices_infos.return_value = {
+            'mmcblk0': {
+                'mmcblk0': {'name': 'mmcblk0', 'partition': False},
+                'mmcblk0p1': {'name': 'mmcblk0p1', 'partition': True},
+                'mmcblk0p2': {'name': 'mmcblk0p2', 'partition': True},
+            }
+        }
         self.c.lsblk = self.lsblk_mock
 
     def tearDown(self):
@@ -168,7 +186,7 @@ class CmdlineWithUuidTest(unittest.TestCase):
             os.remove('%s' % self.FILE_NAME)
 
     def test_get_root_drive(self):
-        self.assertEqual(self.c.get_root_drive(), 'mmcblk0p2', 'Invalid returned root driver')
+        self.assertEqual(self.c.get_root_drive(), 'mmcblk0', 'Invalid returned root drive')
 
     def test_get_root_partition(self):
-        self.assertEqual(self.c.get_root_partition(), '/', 'Invalid returned root partition')
+        self.assertEqual(self.c.get_root_partition(), 'mmcblk0p2', 'Invalid returned root partition')
