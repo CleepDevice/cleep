@@ -3,6 +3,7 @@
 """Shared helpers for functional tests (real OS binaries / system files)."""
 
 import logging
+import os
 
 from cleep.libs.tests.lib import TestLib
 from cleep.libs.tests.common import get_log_level
@@ -11,6 +12,9 @@ from cleep.libs.commands.iwconfig import Iwconfig
 from cleep.libs.internals.cleepfilesystem import CleepFilesystem
 
 LOG_LEVEL = get_log_level()
+
+# Bookworm+ agents keep Pi boot files under /boot/firmware; CleepOS/bullseye use /boot.
+_BOOT_BASES = ("/boot", "/boot/firmware")
 
 
 def setup_functional(test_case):
@@ -25,6 +29,33 @@ def setup_functional(test_case):
 def cleep_filesystem():
     """Real CleepFilesystem for read-only system config probes."""
     return CleepFilesystem()
+
+
+def resolve_boot_file(filename, needles=()):
+    """
+    Return the first usable boot config path for filename.
+
+    When needles is set, only a non-empty file containing at least one needle
+    matches (so empty /boot stubs lose to /boot/firmware). Without needles,
+    returns the first existing path (including empty stubs).
+    """
+    first_existing = None
+    for base in _BOOT_BASES:
+        path = os.path.join(base, filename)
+        if not os.path.isfile(path):
+            continue
+        if first_existing is None:
+            first_existing = path
+        if not needles:
+            return path
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                data = handle.read()
+        except OSError:
+            continue
+        if data.strip() and any(token in data for token in needles):
+            return path
+    return None if needles else first_existing
 
 
 def first_wifi_interface():

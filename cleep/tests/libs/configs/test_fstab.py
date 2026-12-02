@@ -30,6 +30,7 @@ UUID=b8e3f3c7-6324-4f58-8009-eace60bda876 /               ext4    discard,noatim
 UUID=79b36e19-a291-4682-a153-545b956a0607 /home           ext4    discard,noatime,commit=600,defaults         0       2
 # swap was on /dev/sda5 during installation
 UUID=58337582-3a9e-4a15-b4ad-4a7f354d9af3 none            swap    sw              0       0
+PARTUUID=b294e190-02  /mnt/partuuid    ext4    defaults,noatime 0       1
 /dev/sdb1       /media/usb0     auto    rw,user,noauto  0       0
 /dev/sdb2       /media/usb1     auto    rw,user,noauto  0       0
 
@@ -74,16 +75,28 @@ desktop:/data/stuff       /media/stuff       nfs     soft,rw,nfsvers=3,rsize=327
 
         blkid = Mock()
         blkid.get_devices.return_value = self.BLKID
+        blkid.get_device_by_uuid.side_effect = lambda uuid: next(
+            (d for d in self.BLKID.values() if d["uuid"] == uuid), None
+        )
+        blkid.get_device_by_partuuid.side_effect = lambda partuuid: next(
+            (d for d in self.BLKID.values() if d["partuuid"] == partuuid), None
+        )
+        blkid.get_device.side_effect = lambda device: self.BLKID.get(device)
         self.f.blkid = blkid
 
     def test_get_mountpoints(self):
         mountpoints = self.f.get_mountpoints()
-        self.assertEqual(len(mountpoints), 9)
+        self.assertEqual(len(mountpoints), 10)
 
         self.assertTrue("/media/usb1" in mountpoints)
         self.assertEqual(mountpoints["/media/usb1"]["local"], True)
         self.assertTrue("/media/toserver" in mountpoints)
         self.assertEqual(mountpoints["/media/toserver"]["local"], False)
+        self.assertIn("/mnt/partuuid", mountpoints)
+        self.assertEqual(mountpoints["/mnt/partuuid"]["local"], True)
+        self.assertEqual(
+            mountpoints["/mnt/partuuid"]["device"], "/dev/mmcblk0p2"
+        )
 
     def test_get_all_devices(self):
         devices = self.f.get_all_devices()

@@ -20,14 +20,15 @@ class CmdlineTxt(Config):
     KEY_CONSOLE = u'console'
     VALUE_CONSOLE = u'serial0,115200'
 
-    def __init__(self, cleep_filesystem):
+    def __init__(self, cleep_filesystem, backup=True):
         """
         Constructor
 
         Args:
             cleep_filesystem (CleepFilesystem): CleepFilesystem instance
+            backup (bool): True if cmdline.txt will be backuped
         """
-        Config.__init__(self, cleep_filesystem, self.CONF, None)
+        Config.__init__(self, cleep_filesystem, self.CONF, None, backup)
 
     def __get_entries(self):
         """

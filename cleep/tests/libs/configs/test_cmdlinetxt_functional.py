@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Functional tests: CmdlineTxt ↔ /boot/cmdline.txt (real system file)."""
+"""Functional tests: CmdlineTxt ↔ /boot[/firmware]/cmdline.txt (real system file)."""
 
 import logging
 import unittest
@@ -8,8 +8,14 @@ import unittest
 import pytest
 
 from cleep.libs.configs.cmdlinetxt import CmdlineTxt
-from cleep.libs.tests.functional_helpers import cleep_filesystem, setup_functional
+from cleep.libs.tests.functional_helpers import (
+    cleep_filesystem,
+    resolve_boot_file,
+    setup_functional,
+)
 from cleep.libs.tests.lib import TestLib
+
+_CMDLINE_NEEDLES = ("root=", "rootfstype=", "console=")
 
 
 @pytest.mark.functional
@@ -17,12 +23,25 @@ class CmdlineTxtFunctionalTests(unittest.TestCase):
 
     def setUp(self):
         setup_functional(self)
+        path = resolve_boot_file("cmdline.txt", needles=_CMDLINE_NEEDLES)
+        stub = resolve_boot_file("cmdline.txt")
         TestLib.require_path_or_skip(
             self,
-            CmdlineTxt.CONF,
-            "%s not present (Pi boot layout; mount host /boot in CI)" % CmdlineTxt.CONF,
+            path or stub or CmdlineTxt.CONF,
+            "%s not present (Pi boot layout; mount host /boot or /boot/firmware in CI)"
+            % (path or stub or CmdlineTxt.CONF),
         )
-        self.conf = CmdlineTxt(cleep_filesystem())
+        if path is None:
+            self.skipTest(
+                "cmdline.txt present but missing boot tokens "
+                "(empty stub — prefer mounting host /boot/firmware in CI)"
+            )
+
+        class _BootCmdline(CmdlineTxt):
+            CONF = path
+
+        # RO /boot mounts cannot create cmdline.backup.txt
+        self.conf = _BootCmdline(cleep_filesystem(), backup=False)
 
     def test_exists_and_read_content(self):
         self.assertTrue(self.conf.exists())
@@ -32,7 +51,7 @@ class CmdlineTxtFunctionalTests(unittest.TestCase):
         joined = "".join(content).strip()
         self.assertTrue(len(joined) > 0)
         self.assertTrue(
-            "root=" in joined or "rootfstype=" in joined or "console=" in joined,
+            any(token in joined for token in _CMDLINE_NEEDLES),
             "cmdline.txt missing expected boot tokens",
         )
 
