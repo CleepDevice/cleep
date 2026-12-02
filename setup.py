@@ -20,7 +20,15 @@ setup(
     author_email = 'tanguy.bonneau+cleep@gmail.com',
     description = 'Build your own IoT device with a raspberry pi',
     long_description = open('README.md').read(),
-    install_requires = open('requirements.txt').readlines(),
+    # Skip comments / blank lines / pip options (--no-binary, etc.): setuptools
+    # install_requires only accepts requirement specifiers.
+    install_requires=[
+        line.strip()
+        for line in open("requirements.txt")
+        if line.strip()
+        and not line.strip().startswith("#")
+        and not line.strip().startswith("-")
+    ],
     include_package_data = True,
     url = 'http://www.github.com/tangb/cleep',
     license = 'GPL-3.0-or-later',
