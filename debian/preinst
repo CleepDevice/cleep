@@ -88,10 +88,15 @@ case "$1" in
         echo "Done"
         echo ""
 
-        # install python dependencies
+        # install python dependencies (body filled at corebuild; preinst runs before unpack)
         echo "Installing python dependencies..."
-        python3 -m pip install --no-cache-dir --trusted-host pypi.python.org __CLEEP_REQUIREMENTS__
+        REQFILE=/tmp/cleep-requirements.txt
+        cat > "$REQFILE" <<'CLEEP_REQUIREMENTS_EOF'
+__CLEEP_REQUIREMENTS__
+CLEEP_REQUIREMENTS_EOF
+        python3 -m pip install --no-cache-dir --trusted-host pypi.org --trusted-host files.pythonhosted.org -r "$REQFILE"
         checkResult $? 0
+        rm -f "$REQFILE"
         echo "Done"
         echo ""
 
