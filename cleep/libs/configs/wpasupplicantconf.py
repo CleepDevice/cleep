@@ -201,7 +201,7 @@ class WpaSupplicantConf(Config):
         # workaround to handle different configuration files in the same Config instance
         for interface in config_files:
             self.CONF = config_files[interface]
-            if self.replace_line("^\s*country\s*=.*$", "country=%s" % alpha2):
+            if self.replace_line(r"^\s*country\s*=.*$", "country=%s" % alpha2):
                 self.logger.info('Country code "%s" updated in "%s" file' % (alpha2, self.CONF))
             elif self.add_lines(["country=%s\n" % alpha2], end=False):
                 self.logger.info('Country code "%s" added in "%s" file' % (alpha2, self.CONF))

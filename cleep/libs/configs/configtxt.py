@@ -66,7 +66,7 @@ class ConfigTxt(Config):
         """
         entries = {}
 
-        results = self.find("(#?)\s*%s=(.*?)(?:\s|\Z)+" % key, remove_none=False)
+        results = self.find(r"(#?)\s*%s=(.*?)(?:\s|\Z)+" % key, remove_none=False)
         self.logger.trace('Entries for "%s"' % key)
         for group, groups in results:
             self.logger.trace(groups)

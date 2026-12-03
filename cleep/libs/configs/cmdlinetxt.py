@@ -50,7 +50,7 @@ class CmdlineTxt(Config):
         """
         entries = []
 
-        results = self.find("(.*?)(?:=(.*?))?(?:\s|\Z)")
+        results = self.find(r"(.*?)(?:=(.*?))?(?:\s|\Z)")
         for group, groups in results:
             self.logger.trace("group=%s" % group)
             self.logger.trace(groups)

@@ -185,7 +185,7 @@ GD      Grenada"""
 
         self.w.set_country("france")
 
-        self.w.replace_line.assert_called_with("^\s*country\s*=.*$", "country=FR")
+        self.w.replace_line.assert_called_with(r"^\s*country\s*=.*$", "country=FR")
         self.assertEqual(self.w.replace_line.call_count, 3)
         self.assertFalse(self.w.add_line.called)
 

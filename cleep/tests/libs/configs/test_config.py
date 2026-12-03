@@ -122,7 +122,7 @@ key1=value1
 
 schema3:
 key2=value2"""
-        res = self.c.find_in_string("(schema\d+)|(key2)=(value\d+)", string)
+        res = self.c.find_in_string(r"(schema\d+)|(key2)=(value\d+)", string)
         logging.debug(res)
 
     def test_comment(self):
@@ -213,7 +213,7 @@ key2=value2"""
 
     def test_remove_pattern(self):
         original_content = "\n".join(self.c.get_content())
-        pattern = "^key\d+=value\d+$"
+        pattern = r"^key\d+=value\d+$"
         self.assertTrue(self.c.remove_pattern(pattern), "No line removed")
         self.assertNotEqual(original_content, "\n".join(self.c.get_content()))
 
@@ -229,7 +229,7 @@ key2=value2"""
 
     def test_remove_after(self):
         header_pattern = "^#.*$"
-        line_pattern = "^key\d+=value\d+$"
+        line_pattern = r"^key\d+=value\d+$"
 
         self.assertTrue(self.c.remove_after(header_pattern, line_pattern, 2), "Content not removed")
         self.assertEqual("".join(self.c.get_content()).find("key1=value1"), -1, "Removed line found")
@@ -251,7 +251,7 @@ key2=value2"""
         self.assertNotEqual("\n".join(self.c.get_content()).find(replace), -1, "Line not replaced")
 
     def test_replace_line_multiple_matches(self):
-        pattern = "^key\d+=value\d+$"
+        pattern = r"^key\d+=value\d+$"
         replace = "key20=value20"
         self.assertTrue(self.c.replace_line(pattern, replace), "Line not replaced")
         self.assertEqual("\n".join(self.c.get_content()).count(replace), 2, "All occurences not replaced")

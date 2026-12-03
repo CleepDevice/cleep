@@ -70,7 +70,7 @@ class ReadWrite:
         """
         Return opened files for writing for current program
         """
-        cmd = '/usr/bin/lsof -p %s | grep -e "[[:digit:]]\+w"' % os.getpid()
+        cmd = r'/usr/bin/lsof -p %s | grep -e "[[:digit:]]\+w"' % os.getpid()
         return [line.decode("utf-8").replace("\n", "") for line in Popen(cmd, shell=True, stdout=PIPE).stdout.readlines()]
 
     def is_path_on_root(self, path):
@@ -93,7 +93,7 @@ class ReadWrite:
         Args:
             partition (string): partition to work on
         """
-        partition_mod = partition.replace("/", "\/")
+        partition_mod = partition.replace("/", r"\/")
         command = r'/bin/mount | sed -n -e "s/^.* on %s .*(\(r[w|o]\).*/\1/p"' % partition_mod
         res = self.console.command(command)
         # self.logger.debug('Command "%s" result: %s' % (command, res))

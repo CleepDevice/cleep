@@ -106,25 +106,25 @@ dtparam=audio=on
         return False
 
     def test_remove_dtoverlays(self):
-        results = self.c.find("(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)  # , re.UNICODE | re.MULTILINE | re.DOTALL)
+        results = self.c.find(r"(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)  # , re.UNICODE | re.MULTILINE | re.DOTALL)
         logging.debug(results)
         self.assertTrue(self.__find_key("#dtoverlay=lirc-rpi", results))
         self.assertTrue(self.__find_key("#dtoverlay=w1-gpio", results))
         self.assertTrue(self.c.remove_lines(["#dtoverlay=w1-gpio"]))
         self.assertTrue(self.c.remove_lines(["#dtoverlay=lirc-rpi"]))
 
-        results = self.c.find("(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
+        results = self.c.find(r"(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
         self.assertFalse(self.__find_key("#dtoverlay=lirc-rpi", results))
         self.assertFalse(self.__find_key("#dtoverlay=w1-gpio", results))
 
     def test_add_dtoverlays(self):
         self.assertTrue(self.c.remove_lines(["#dtoverlay=w1-gpio", "#dtoverlay=lirc-rpi"]))
-        results = self.c.find("(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
+        results = self.c.find(r"(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
         self.assertFalse(self.__find_key("#dtoverlay=lirc-rpi", results))
         self.assertFalse(self.__find_key("#dtoverlay=w1-gpio", results))
 
         self.assertTrue(self.c.add_lines(["dtoverlay=w1-gpio", "dtoverlay=lirc-rpi"]))
-        results = self.c.find("(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
+        results = self.c.find(r"(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
         self.assertFalse(self.__find_key("#dtoverlay=lirc-rpi", results))
         self.assertFalse(self.__find_key("#dtoverlay=w1-gpio", results))
 
