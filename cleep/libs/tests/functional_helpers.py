@@ -13,7 +13,10 @@ from cleep.libs.internals.cleepfilesystem import CleepFilesystem
 
 LOG_LEVEL = get_log_level()
 
-# Bookworm+ agents keep Pi boot files under /boot/firmware; CleepOS/bullseye use /boot.
+# CleepOS/bullseye: /boot/*.txt. Bookworm+ hosts: /boot/firmware/*.txt.
+# Core CI remaps firmware → /boot via Woodpecker volumes (iso Bullseye); this helper
+# remains for local functionals on a Bookworm host without that remap.
+# Drop /boot/firmware from the search when CleepOS prod moves to Bookworm/Trixie.
 _BOOT_BASES = ("/boot", "/boot/firmware")
 
 
