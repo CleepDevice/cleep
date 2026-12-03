@@ -641,7 +641,7 @@ class CleepFilesystem:
         ):
             root = self.rw.is_path_on_root(src) or self.rw.is_path_on_root(dst)
             boot = not self.rw.is_path_on_root(src) or not self.rw.is_path_on_root(dst)
-            self.__enable_write(root=root, boot=root)
+            self.__enable_write(root=root, boot=boot)
 
         # move
         try:

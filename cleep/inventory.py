@@ -541,7 +541,18 @@ class Inventory(Cleep):
                     'Unable to load application "%s" or one of its dependencies:',
                     module_name,
                 )
-                # TODO report error if not locally installed module
+                # Crash-report market/core catalog apps only — skip local (dev) apps.
+                is_local = self.modules.get(module_name, {}).get("local", False)
+                if not is_local and self.CLEEP_ENV != "ci":
+                    self.crash_report.report_exception(
+                        {
+                            "message": (
+                                f'Unable to load application "{module_name}" '
+                                "or one of its dependencies"
+                            ),
+                            "module_name": module_name,
+                        }
+                    )
 
             finally:
                 # clear module loading tree (replace it with clear() available in python3)
@@ -582,13 +593,6 @@ class Inventory(Cleep):
         else:
             self.logger.info("All applications are configured.")
         # core_join_event is set in _on_bus_ready once inventory pulls messages
-
-        # check if modules are properly configured and started
-        # OBSOLETE seems to be obsolete code !
-        # for module_name, module_ in self.__modules_instances.items():
-        #    if not module_.is_alive():
-        #        self.__modules_in_error[module_name] = 'Application "%s" configuration failed' % module_name
-        #        # TODO report error if not locally installed module
 
         # execution step: CONFIG->RUN
         self.bootstrap["execution_step"].step = ExecutionStep.RUN

@@ -344,6 +344,25 @@ class CleepFilesystemTests(unittest.TestCase):
             if os.path.exists("renamed.tmp"):
                 os.remove("renamed.tmp")
 
+    def test_move_ro_passes_boot_flag_not_root(self):
+        """Regression: move() used to call enable_write(boot=root) and skip boot remount."""
+        self.c.is_readonly_fs = True
+        self.c._CleepFilesystem__enable_write = Mock()
+        self.c._CleepFilesystem__disable_write = Mock()
+        self.c.rw.is_path_on_root.return_value = False
+
+        with patch(
+            "cleep.libs.internals.cleepfilesystem.shutil.move", return_value=None
+        ):
+            self.assertTrue(self.c.move("/boot/a.txt", "/boot/b.txt"))
+
+        self.c._CleepFilesystem__enable_write.assert_called_once_with(
+            root=False, boot=True
+        )
+        disable_args = self.c._CleepFilesystem__disable_write.call_args[0]
+        self.assertFalse(disable_args[1])
+        self.assertTrue(disable_args[2])
+
     def test_rename_exception(self):
         self.c.set_crash_report(Mock())
         with io.open(self.FILE, "w") as fd:

@@ -572,6 +572,34 @@ class %(module_name)s(%(inherit)s):
         self.assertTrue(self.crash_report.report_exception.called)
 
     @patch('cleep.inventory.CORE_MODULES', [])
+    def test_load_modules_installed_exception_reports_market_app(self):
+        self._init_context(
+            configured_modules=['module1'],
+            mod1_startup_error='raise Exception("Startup exception")',
+        )
+
+        self.i._load_modules()
+
+        self.assertFalse(self.i.is_module_loaded('module1'))
+        self.assertFalse(self.i.modules['module1']['local'])
+        self.assertTrue(self.crash_report.report_exception.called)
+
+    @patch('cleep.inventory.CORE_MODULES', [])
+    def test_load_modules_installed_exception_skips_report_for_local_app(self):
+        self._init_context(
+            configured_modules=['module1'],
+            mod1_startup_error='raise Exception("Startup exception")',
+        )
+        # Not in market catalog → local/dev app; do not crash-report
+        self.i._market_module_names = Mock(return_value=set())
+
+        self.i._load_modules()
+
+        self.assertFalse(self.i.is_module_loaded('module1'))
+        self.assertTrue(self.i.modules['module1']['local'])
+        self.assertFalse(self.crash_report.report_exception.called)
+
+    @patch('cleep.inventory.CORE_MODULES', [])
     def test_reload_modules(self):
         self._init_context(configured_modules=['module1', 'module2'])
         self.i._load_modules()
