@@ -5,116 +5,108 @@
 This file shares some constants and classes
 """
 
-from cleep.exception import InvalidMessage
 import copy
 
-__all__ = ['CORE_MODULES', 'CATEGORIES', 'PeerInfos',
-           'ExecutionStep', 'MessageResponse', 'MessageRequest']
+from cleep.exception import InvalidMessage
+
+__all__ = ["CORE_MODULES", "CATEGORIES", "PeerInfos", "ExecutionStep", "MessageResponse", "MessageRequest"]
 
 """
 CONSTANTS
 """
-CORE_MODULES = [
-    'system',
-    'update',
-    'audio',
-    'network',
-    'cleepbus',
-    'parameters'
-]
+CORE_MODULES = ["system", "update", "audio", "network", "cleepbus", "parameters"]
+
 
 class CATEGORIES(object):
     """
     Cleep application categories
     """
+
     # generic application
-    APPLICATION = 'APPLICATION'
+    APPLICATION = "APPLICATION"
     # mobile application for car, bike, hiking...
-    MOBILE = 'MOBILE'
+    MOBILE = "MOBILE"
     # application to configure and use hardware (soundcard, display...)
-    DRIVER = 'DRIVER'
+    DRIVER = "DRIVER"
     # home automation application (shutter, light...)
-    HOMEAUTOMATION = 'HOMEAUTOMATION'
+    HOMEAUTOMATION = "HOMEAUTOMATION"
     # media application (music player, video player...)
-    MEDIA = 'MEDIA'
+    MEDIA = "MEDIA"
     # application based on online service (sms broker, weather provider...)
-    SERVICE = 'SERVICE'
+    SERVICE = "SERVICE"
     # fun application like christmas tree, halloween stuff...
-    HOBBY = 'HOBBY'
+    HOBBY = "HOBBY"
 
     ALL = [
-        'APPLICATION',
-        'MOBILE',
-        'DRIVER',
-        'HOMEAUTOMATION',
-        'MEDIA',
-        'SERVICE',
-        'HOBBY',
+        "APPLICATION",
+        "MOBILE",
+        "DRIVER",
+        "HOMEAUTOMATION",
+        "MEDIA",
+        "SERVICE",
+        "HOBBY",
     ]
-
-
 
 
 class RENDERERS(object):
     """
     Cleep renderer application types
     """
+
     # UNKNOWN
-    UNKNOWN = 'UNKNOWN'
+    UNKNOWN = "UNKNOWN"
     # audio renderer
-    AUDIO = 'AUDIO'
+    AUDIO = "AUDIO"
     # display renderer
-    DISPLAY = 'DISPLAY'
+    DISPLAY = "DISPLAY"
     # home automation renderer
-    HOMEAUTOMATION = 'HOMEAUTOMATION'
+    HOMEAUTOMATION = "HOMEAUTOMATION"
 
     ALL = [
-        'UNKNOWN',
-        'AUDIO',
-        'DISPLAY',
-        'HOMEAUTOMATION',
+        "UNKNOWN",
+        "AUDIO",
+        "DISPLAY",
+        "HOMEAUTOMATION",
     ]
-
-
 
 
 class ExecutionStep(object):
     """
     Cleep execution steps
     """
-    #boot step (init logger, brokers...)
+
+    # boot step (init logger, brokers...)
     BOOT = 0
-    #init modules (constructor)
+    # init modules (constructor)
     INIT = 1
-    #configure modules (_configure)
+    # configure modules (_configure)
     CONFIG = 2
-    #application and all modules are running
+    # application and all modules are running
     RUN = 3
-    #stopping cleep
+    # stopping cleep
     STOP = 4
 
     def __init__(self):
         self.step = self.BOOT
 
 
-
-
-
-class PeerInfos():
+class PeerInfos:
     """
     Stores peer informations
     """
-    def __init__(self,
-                 uuid=None,
-                 ident=None,
-                 hostname=None,
-                 ip=None,
-                 port=80,
-                 ssl=False,
-                 macs=None,
-                 cleepdesktop=False,
-                 extra={},
-                ):
+
+    def __init__(
+        self,
+        uuid=None,
+        ident=None,
+        hostname=None,
+        ip=None,
+        port=80,
+        ssl=False,
+        macs=None,
+        cleepdesktop=False,
+        extra={},
+    ):
         """
         Constructor
 
@@ -161,17 +153,17 @@ class PeerInfos():
             dict: peer infos
         """
         out = {
-            'uuid': self.uuid,
-            'ident': self.ident,
-            'hostname': self.hostname,
-            'ip': self.ip,
-            'port': self.port,
-            'ssl': self.ssl,
-            'macs': self.macs,
-            'cleepdesktop': self.cleepdesktop,
-            'online': self.online,
+            "uuid": self.uuid,
+            "ident": self.ident,
+            "hostname": self.hostname,
+            "ip": self.ip,
+            "port": self.port,
+            "ssl": self.ssl,
+            "macs": self.macs,
+            "cleepdesktop": self.cleepdesktop,
+            "online": self.online,
         }
-        with_extra and out.update({'extra': self.extra})
+        with_extra and out.update({"extra": self.extra})
         return out
 
     def __str__(self):
@@ -181,7 +173,7 @@ class PeerInfos():
         Returns:
             string: peer infos as string
         """
-        return 'PeerInfos(uuid:%s, ident:%s, hostname:%s, ip:%s port:%s, ssl:%s, macs:%s, cleepdesktop:%s, online:%s)' % (
+        return "PeerInfos(uuid:%s, ident:%s, hostname:%s, ip:%s port:%s, ssl:%s, macs:%s, cleepdesktop:%s, online:%s)" % (
             self.uuid,
             self.ident,
             self.hostname,
@@ -190,7 +182,7 @@ class PeerInfos():
             self.ssl,
             self.macs,
             self.cleepdesktop,
-            self.online
+            self.online,
         )
 
     def fill_from_dict(self, peer_infos):
@@ -202,18 +194,15 @@ class PeerInfos():
         """
         if not isinstance(peer_infos, dict):
             raise Exception('Parameter "peer_infos" must be a dict')
-        self.uuid = peer_infos.get('uuid', None)
-        self.ident = peer_infos.get('ident', None)
-        self.hostname = peer_infos.get('hostname', None)
-        self.ip = peer_infos.get('ip', None)
-        self.port = peer_infos.get('port', None)
-        self.ssl = peer_infos.get('ssl', False)
-        self.macs = peer_infos.get('macs', None)
-        self.cleepdesktop = peer_infos.get('cleepdesktop', False)
-        self.extra = copy.deepcopy(peer_infos.get('extra', {}))
-
-
-
+        self.uuid = peer_infos.get("uuid", None)
+        self.ident = peer_infos.get("ident", None)
+        self.hostname = peer_infos.get("hostname", None)
+        self.ip = peer_infos.get("ip", None)
+        self.port = peer_infos.get("port", None)
+        self.ssl = peer_infos.get("ssl", False)
+        self.macs = peer_infos.get("macs", None)
+        self.cleepdesktop = peer_infos.get("cleepdesktop", False)
+        self.extra = copy.deepcopy(peer_infos.get("extra", {}))
 
 
 class MessageResponse(object):
@@ -227,7 +216,8 @@ class MessageResponse(object):
         * some data: data returned by the request
 
     """
-    def __init__(self, error=False, message='', data=None, broadcast=False):
+
+    def __init__(self, error=False, message="", data=None, broadcast=False):
         """
         Constructor
 
@@ -250,7 +240,7 @@ class MessageResponse(object):
             self.error,
             self.message,
             str(self.data),
-            self.broadcast
+            self.broadcast,
         )
 
     def to_dict(self):
@@ -267,7 +257,7 @@ class MessageResponse(object):
             }
 
         """
-        return {'error':self.error, 'message':self.message, 'data':self.data}
+        return {"error": self.error, "message": self.message, "data": self.data}
 
     def fill_from_response(self, response):
         """
@@ -294,13 +284,10 @@ class MessageResponse(object):
         if not isinstance(response, dict):
             raise Exception('Parameter "response" must be a dict')
 
-        self.error = response.get('error', False)
-        self.broadcast = response.get('broadcast', False)
-        self.message = response.get('message', '')
-        self.data = response.get('data', None)
-
-
-
+        self.error = response.get("error", False)
+        self.broadcast = response.get("broadcast", False)
+        self.message = response.get("message", "")
+        self.data = response.get("data", None)
 
 
 class MessageRequest(object):
@@ -339,6 +326,7 @@ class MessageRequest(object):
     Note:
         A message cannot be a command and an event, priority to command if both are specified.
     """
+
     def __init__(self, command=None, event=None, params={}, to=None):
         """
         Constructor
@@ -365,29 +353,35 @@ class MessageRequest(object):
         Stringify function
         """
         if self.command:
-            return 'MessageRequest(command:%s, params:%s, to:%s, sender:%s, device_id:%s, peer_infos:%s, command_uuid:%s, timeout:%s)' % (
-                self.command,
-                str(self.params),
-                self.to,
-                self.sender,
-                self.device_id,
-                self.peer_infos.to_dict() if self.peer_infos else None,
-                self.command_uuid,
-                self.timeout,
+            return (
+                "MessageRequest(command:%s, params:%s, to:%s, sender:%s, device_id:%s, peer_infos:%s, command_uuid:%s, timeout:%s)"
+                % (
+                    self.command,
+                    str(self.params),
+                    self.to,
+                    self.sender,
+                    self.device_id,
+                    self.peer_infos.to_dict() if self.peer_infos else None,
+                    self.command_uuid,
+                    self.timeout,
+                )
             )
         elif self.event:
-            return 'MessageRequest(event:%s, propagate:%s, params:%s, to:%s, device_id:%s, peer_infos:%s, command_uuid:%s, propagate:%s)' % (
-                self.event,
-                self.propagate,
-                str(self.params),
-                self.to,
-                self.device_id,
-                self.peer_infos.to_dict() if self.peer_infos else None,
-                self.command_uuid,
-                self.propagate,
+            return (
+                "MessageRequest(event:%s, propagate:%s, params:%s, to:%s, device_id:%s, peer_infos:%s, command_uuid:%s, propagate:%s)"
+                % (
+                    self.event,
+                    self.propagate,
+                    str(self.params),
+                    self.to,
+                    self.device_id,
+                    self.peer_infos.to_dict() if self.peer_infos else None,
+                    self.command_uuid,
+                    self.propagate,
+                )
             )
 
-        return 'MessageRequest(Invalid message)'
+        return "MessageRequest(Invalid message)"
 
     def is_broadcast(self):
         """
@@ -430,48 +424,48 @@ class MessageRequest(object):
         if self.command and not self.peer_infos:
             # internal command
             return {
-                'command': self.command,
-                'params': self.params,
-                'to': self.to,
-                'sender': self.sender,
-                'broadcast': self.is_broadcast(),
+                "command": self.command,
+                "params": self.params,
+                "to": self.to,
+                "sender": self.sender,
+                "broadcast": self.is_broadcast(),
             }
 
         elif self.event and not self.peer_infos:
             # internal event
             return {
-                'event': self.event,
-                'to': self.to,
-                'params': self.params,
-                'startup': startup,
-                'device_id': self.device_id,
-                'sender': self.sender,
-                'propagate': self.propagate,
+                "event": self.event,
+                "to": self.to,
+                "params": self.params,
+                "startup": startup,
+                "device_id": self.device_id,
+                "sender": self.sender,
+                "propagate": self.propagate,
             }
 
         elif self.command and self.peer_infos:
             # external command
             return {
-                'command': self.command,
-                'params': self.params,
-                'to': self.to,
-                'sender': external_sender or self.sender,
-                'broadcast': self.is_broadcast(),
-                'peer_infos': self.peer_infos.to_dict(),
-                'command_uuid': self.command_uuid,
-                'timeout': self.timeout,
+                "command": self.command,
+                "params": self.params,
+                "to": self.to,
+                "sender": external_sender or self.sender,
+                "broadcast": self.is_broadcast(),
+                "peer_infos": self.peer_infos.to_dict(),
+                "command_uuid": self.command_uuid,
+                "timeout": self.timeout,
             }
 
         elif self.event and self.peer_infos:
             # external event
             return {
-                'event': self.event,
-                'params': self.params,
-                'startup': False,
-                'device_id': None,
-                'sender': external_sender or self.sender,
-                'peer_infos': self.peer_infos.to_dict(),
-                'command_uuid': self.command_uuid,
+                "event": self.event,
+                "params": self.params,
+                "startup": False,
+                "device_id": None,
+                "sender": external_sender or self.sender,
+                "peer_infos": self.peer_infos.to_dict(),
+                "command_uuid": self.command_uuid,
             }
 
         else:
@@ -510,17 +504,16 @@ class MessageRequest(object):
         if not isinstance(request, dict):
             raise Exception('Parameter "request" must be a dict')
 
-        self.command = request.get('command', None)
-        self.event = request.get('event', None)
-        self.propagate = request.get('propagate', False)
-        self.params = copy.deepcopy(request.get('params', {}))
-        self.to = request.get('to', None)
-        self.sender = request.get('sender', None)
-        self.device_id = request.get('device_id', None)
-        self.command_uuid = request.get('command_uuid', None)
-        self.timeout = request.get('timeout', 5.0)
+        self.command = request.get("command", None)
+        self.event = request.get("event", None)
+        self.propagate = request.get("propagate", False)
+        self.params = copy.deepcopy(request.get("params", {}))
+        self.to = request.get("to", None)
+        self.sender = request.get("sender", None)
+        self.device_id = request.get("device_id", None)
+        self.command_uuid = request.get("command_uuid", None)
+        self.timeout = request.get("timeout", 5.0)
         self.peer_infos = None
-        if request.get('peer_infos', None):
+        if request.get("peer_infos", None):
             self.peer_infos = PeerInfos()
-            self.peer_infos.fill_from_dict(request.get('peer_infos'))
-
+            self.peer_infos.fill_from_dict(request.get("peer_infos"))

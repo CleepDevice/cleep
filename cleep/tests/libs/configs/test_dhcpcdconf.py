@@ -1,18 +1,18 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import io
+import logging
 import os
+import unittest
+from pprint import pformat
+from unittest.mock import Mock, patch
 
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
 from cleep.libs.configs.dhcpcdconf import DhcpcdConf
 from cleep.libs.internals.cleepfilesystem import CleepFilesystem
-from cleep.exception import MissingParameter, InvalidParameter, CommandError
-from cleep.libs.tests.lib import TestLib, FileDescriptorMock
-import unittest
-from unittest.mock import Mock, patch
-import logging
-from pprint import pformat
-import io
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import FileDescriptorMock, TestLib
 
 LOG_LEVEL = get_log_level()
 VALID_CONF = """# A sample configuration for dhcpcd.
@@ -120,13 +120,12 @@ static domain_name_servers=192.168.0.1 8.8.8.8
 interface eth1
 fallback fallback_eth1"""
 
+
 class dhcpcdConfTests_validConf(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format=u"%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
 
         self.fs = Mock()
         self.fs.open.return_value = FileDescriptorMock(content=VALID_CONF)
@@ -258,32 +257,32 @@ class dhcpcdConfTests_validConf(unittest.TestCase):
     def test_add_static_interface(self):
         self.d.add_lines = Mock()
 
-        result = self.d.add_static_interface(
-            "eth1", "10.30.1.255", "10.30.1.1", "10.255.255.255", "10.30.1.2"
-        )
-        
+        result = self.d.add_static_interface("eth1", "10.30.1.255", "10.30.1.1", "10.255.255.255", "10.30.1.2")
+
         self.assertTrue(result)
-        self.d.add_lines.assert_called_with([
-            '\ninterface eth1\n',
-            'static ip_address=10.30.1.255/26\n',
-            'static routers=10.30.1.1\n',
-            'static domain_name_servers=10.30.1.2\n'
-        ])
+        self.d.add_lines.assert_called_with(
+            [
+                "\ninterface eth1\n",
+                "static ip_address=10.30.1.255/26\n",
+                "static routers=10.30.1.1\n",
+                "static domain_name_servers=10.30.1.2\n",
+            ]
+        )
 
     def test_add_static_interface_without_dns(self):
         self.d.add_lines = Mock()
 
-        result = self.d.add_static_interface(
-            "eth1", "10.30.1.255", "10.30.1.1", "10.255.255.255"
-        )
-        
+        result = self.d.add_static_interface("eth1", "10.30.1.255", "10.30.1.1", "10.255.255.255")
+
         self.assertTrue(result)
-        self.d.add_lines.assert_called_with([
-            '\ninterface eth1\n',
-            'static ip_address=10.30.1.255/26\n',
-            'static routers=10.30.1.1\n',
-            'static domain_name_servers=10.30.1.1\n'
-        ])
+        self.d.add_lines.assert_called_with(
+            [
+                "\ninterface eth1\n",
+                "static ip_address=10.30.1.255/26\n",
+                "static routers=10.30.1.1\n",
+                "static domain_name_servers=10.30.1.1\n",
+            ]
+        )
 
     def test_delete_interface_missing_parameter(self):
         self.assertRaises(MissingParameter, self.d.delete_interface, None)
@@ -299,7 +298,7 @@ class dhcpcdConfTests_validConf(unittest.TestCase):
         result = self.d.delete_interface("eth0")
 
         self.assertTrue(result)
-        self.d.remove_after.assert_called_with('^\\s*interface\\s*eth0\\s*$', '^\\s*static.*$', 4)
+        self.d.remove_after.assert_called_with("^\\s*interface\\s*eth0\\s*$", "^\\s*static.*$", 4)
 
     def test_delete_interface_invalid_interface(self):
         self.assertFalse(self.d.delete_interface("eth666"))
@@ -309,9 +308,7 @@ class dhcpcdConfTests_profileConf(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format=u"%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
 
         self.fs = Mock()
         self.fs.open.return_value = FileDescriptorMock(content=PROFILE_CONF)
@@ -410,17 +407,17 @@ class dhcpcdConfTests_profileConf(unittest.TestCase):
     def test_add_static_interface(self):
         self.d.add_lines = Mock(return_value=True)
 
-        result = self.d.add_static_interface(
-            "eth2", "10.30.1.255", "10.30.1.1", "10.255.255.255", "10.30.1.2"
-        )
+        result = self.d.add_static_interface("eth2", "10.30.1.255", "10.30.1.1", "10.255.255.255", "10.30.1.2")
 
         self.assertTrue(result)
-        self.d.add_lines.assert_called_with([
-            '\ninterface eth2\n',
-            'static ip_address=10.30.1.255/26\n',
-            'static routers=10.30.1.1\n',
-            'static domain_name_servers=10.30.1.2\n'
-        ])
+        self.d.add_lines.assert_called_with(
+            [
+                "\ninterface eth2\n",
+                "static ip_address=10.30.1.255/26\n",
+                "static routers=10.30.1.1\n",
+                "static domain_name_servers=10.30.1.2\n",
+            ]
+        )
 
     def test_delete_interface_missing_parameter(self):
         self.assertRaises(MissingParameter, self.d.delete_interface, None)
@@ -430,7 +427,7 @@ class dhcpcdConfTests_profileConf(unittest.TestCase):
         self.assertFalse(self.d.delete_interface("eth4"))
 
     def test_delete_interface(self):
-        self.d.remove_after = Mock(side_effect=[2,4])
+        self.d.remove_after = Mock(side_effect=[2, 4])
 
         result = self.d.delete_interface("eth1")
 
@@ -439,14 +436,14 @@ class dhcpcdConfTests_profileConf(unittest.TestCase):
         self.d.remove_after.assert_any_call(rf"^\s*profile\s*fallback_eth1\s*$", r"^\s*static.*$", 6)
 
     def test_delete_interface_removeing_interface_failed(self):
-        self.d.remove_after = Mock(side_effect=[4,4])
+        self.d.remove_after = Mock(side_effect=[4, 4])
 
         result = self.d.delete_interface("eth1")
 
         self.assertFalse(result)
 
     def test_delete_interface_removeing_fallback_interface_failed(self):
-        self.d.remove_after = Mock(side_effect=[2,6])
+        self.d.remove_after = Mock(side_effect=[2, 6])
 
         result = self.d.delete_interface("eth1")
 
@@ -455,79 +452,61 @@ class dhcpcdConfTests_profileConf(unittest.TestCase):
     def test_add_fallback_interface(self):
         self.d.add_lines = Mock(return_value=True)
 
-        result = self.d.add_fallback_interface(
-            "eth6", "12.12.12.12", "12.12.12.1", "12.255.255.255", "12.12.12.20"
-        )
+        result = self.d.add_fallback_interface("eth6", "12.12.12.12", "12.12.12.1", "12.255.255.255", "12.12.12.20")
 
         self.assertTrue(result)
-        self.d.add_lines.assert_called_with([
-            '\nprofile fallback_eth6\n',
-            'static ip_address=12.12.12.12/26\n',
-            'static routers=12.12.12.1\n',
-            'static domain_name_servers=12.12.12.20\n',
-            '\ninterface eth6\n',
-            'fallback fallback_eth6\n'
-        ])
+        self.d.add_lines.assert_called_with(
+            [
+                "\nprofile fallback_eth6\n",
+                "static ip_address=12.12.12.12/26\n",
+                "static routers=12.12.12.1\n",
+                "static domain_name_servers=12.12.12.20\n",
+                "\ninterface eth6\n",
+                "fallback fallback_eth6\n",
+            ]
+        )
 
     def test_add_fallback_interface_without_dns(self):
         self.d.add_lines = Mock(return_value=True)
 
-        result = self.d.add_fallback_interface(
-            "eth6", "12.12.12.12", "12.12.12.1", "12.255.255.255"
-        )
+        result = self.d.add_fallback_interface("eth6", "12.12.12.12", "12.12.12.1", "12.255.255.255")
 
         self.assertTrue(result)
-        self.d.add_lines.assert_called_with([
-            '\nprofile fallback_eth6\n',
-            'static ip_address=12.12.12.12/26\n',
-            'static routers=12.12.12.1\n',
-            'static domain_name_servers=12.12.12.1\n',
-            '\ninterface eth6\n',
-            'fallback fallback_eth6\n'
-        ])
+        self.d.add_lines.assert_called_with(
+            [
+                "\nprofile fallback_eth6\n",
+                "static ip_address=12.12.12.12/26\n",
+                "static routers=12.12.12.1\n",
+                "static domain_name_servers=12.12.12.1\n",
+                "\ninterface eth6\n",
+                "fallback fallback_eth6\n",
+            ]
+        )
 
     def test_add_fallback_interface_already_configured(self):
         with self.assertRaises(InvalidParameter) as cm:
-            self.d.add_fallback_interface(
-                "eth1", "12.12.12.12", "12.12.12.1", "12.255.255.255", "12.12.12.20"
-            )
+            self.d.add_fallback_interface("eth1", "12.12.12.12", "12.12.12.1", "12.255.255.255", "12.12.12.20")
         self.assertEqual(cm.exception.message, "Interface eth1 is already configured")
 
     def test_add_fallback_interface_invalid_params(self):
         with self.assertRaises(MissingParameter) as cm:
-            self.d.add_fallback_interface(
-                None, "12.12.12.12", "12.12.12.1", "12.255.255.255", "12.12.12.20"
-            )
+            self.d.add_fallback_interface(None, "12.12.12.12", "12.12.12.1", "12.255.255.255", "12.12.12.20")
         with self.assertRaises(MissingParameter) as cm:
-            self.d.add_fallback_interface(
-                "", "12.12.12.12", "12.12.12.1", "12.255.255.255", "12.12.12.20"
-            )
+            self.d.add_fallback_interface("", "12.12.12.12", "12.12.12.1", "12.255.255.255", "12.12.12.20")
         with self.assertRaises(MissingParameter) as cm:
-            self.d.add_fallback_interface(
-                "eth1", None, "12.12.12.1", "12.255.255.255", "12.12.12.20"
-            )
+            self.d.add_fallback_interface("eth1", None, "12.12.12.1", "12.255.255.255", "12.12.12.20")
         with self.assertRaises(MissingParameter) as cm:
-            self.d.add_fallback_interface(
-                "eth1", "", "12.12.12.1", "12.255.255.255", "12.12.12.20"
-            )
+            self.d.add_fallback_interface("eth1", "", "12.12.12.1", "12.255.255.255", "12.12.12.20")
         with self.assertRaises(MissingParameter) as cm:
-            self.d.add_fallback_interface(
-                "eth1", "12.12.12.12", None, "12.255.255.255", "12.12.12.20"
-            )
+            self.d.add_fallback_interface("eth1", "12.12.12.12", None, "12.255.255.255", "12.12.12.20")
         with self.assertRaises(MissingParameter) as cm:
-            self.d.add_fallback_interface(
-                "eth1", "12.12.12.12", "", "12.255.255.255", "12.12.12.20"
-            )
+            self.d.add_fallback_interface("eth1", "12.12.12.12", "", "12.255.255.255", "12.12.12.20")
         with self.assertRaises(MissingParameter) as cm:
-            self.d.add_fallback_interface(
-                "eth1", "12.12.12.12", "12.12.12.1", None, "12.12.12.20"
-            )
+            self.d.add_fallback_interface("eth1", "12.12.12.12", "12.12.12.1", None, "12.12.12.20")
         with self.assertRaises(MissingParameter) as cm:
-            self.d.add_fallback_interface(
-                "eth1", "12.12.12.12", "12.12.12.1", "", "12.12.12.20"
-            )
+            self.d.add_fallback_interface("eth1", "12.12.12.12", "12.12.12.1", "", "12.12.12.20")
 
-    #def test_delete_fallback_interface(self):
+    # def test_delete_fallback_interface(self):
     #    configurations = self.d.get_configurations()
     #    logging.debug("Configurations: %s" % configurations)
     #    logging.debug("Interfaces: %s" % list(configurations.keys()))

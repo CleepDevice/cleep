@@ -2,11 +2,13 @@
 #  -*- coding: utf-8 -*-
 
 import ast
-import os
 import logging
+import os
 import uuid
-from passlib.hash import sha256_crypt
 from configparser import ConfigParser
+
+from passlib.hash import sha256_crypt
+
 from cleep.common import CORE_MODULES
 
 
@@ -237,9 +239,7 @@ class CleepConf:
             # check if module is installed
             modules = ast.literal_eval(conf.get("general", "modules"))
             if module not in modules:
-                self.logger.warning(
-                    'Trying to uninstall not installed module "%s"', module
-                )
+                self.logger.warning('Trying to uninstall not installed module "%s"', module)
                 return False
 
             # uninstall module
@@ -266,9 +266,7 @@ class CleepConf:
             # check if module installed
             modules = ast.literal_eval(conf.get("general", "modules"))
             if module not in modules:
-                self.logger.warning(
-                    'Trying to update not installed module "%s"', module
-                )
+                self.logger.warning('Trying to update not installed module "%s"', module)
                 return False
 
             # check if module not already updated
@@ -418,9 +416,7 @@ class CleepConf:
             # check if module is installed
             modules = ast.literal_eval(conf.get("general", "modules"))
             if module not in modules and module not in CORE_MODULES:
-                self.logger.warning(
-                    'Trying to enable debug for not installed module "%s"', module
-                )
+                self.logger.warning('Trying to enable debug for not installed module "%s"', module)
                 return False
 
             # check if module is in debug list

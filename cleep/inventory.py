@@ -1,29 +1,28 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-import re
-import logging
+import copy
 import importlib
 import inspect
-import copy
-import time
-from threading import Event, Timer
+import logging
+import os
+import re
 import sys
-from types import ModuleType, FunctionType
+import time
 from gc import get_referents
-from cleep.core import Cleep, CleepModule, CleepRenderer, CleepRpcWrapper
-from cleep.exception import CommandError, MissingParameter, InvalidParameter
+from threading import Event, Timer
+from types import FunctionType, ModuleType
+
 import cleep.libs.internals.tools as Tools
-from cleep.common import CORE_MODULES, ExecutionStep
-from cleep.libs.internals.task import Task
 from cleep import __version__ as CLEEP_VERSION
+from cleep.common import CORE_MODULES, ExecutionStep
+from cleep.core import Cleep, CleepModule, CleepRenderer, CleepRpcWrapper
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
+from cleep.libs.internals.task import Task
 
 __all__ = ["Inventory"]
 
-_APP_FILENAME_RE = re.compile(
-    r"""^\s*APP_FILENAME\s*=\s*['\"]([^'\"]+)['\"]""", re.MULTILINE
-)
+_APP_FILENAME_RE = re.compile(r"""^\s*APP_FILENAME\s*=\s*['\"]([^'\"]+)['\"]""", re.MULTILINE)
 
 
 def resolve_app_filename(module_dir, module_name):
@@ -80,9 +79,7 @@ class Inventory(Cleep):
     PYTHON_CLEEP_IMPORT_PATH = "cleep.modules."
     PYTHON_CLEEP_MODULES_PATH = "modules"
 
-    def __init__(
-        self, bootstrap, rpcserver, debug_enabled, configured_modules, debug_config
-    ):
+    def __init__(self, bootstrap, rpcserver, debug_enabled, configured_modules, debug_config):
         """
         Constructor
 
@@ -153,9 +150,7 @@ class Inventory(Cleep):
 
         if os.getenv("MEMORY_MONITORING"):  # pragma: no cover
             self.logger.info("Starting memory monitoring task")
-            self.__memory_monitoring_task = Task(
-                21600, self.__memory_monitoring, self.logger
-            )
+            self.__memory_monitoring_task = Task(21600, self.__memory_monitoring, self.logger)
             self.__memory_monitoring_task.start()
 
     def _waits_for_core_join(self):
@@ -216,16 +211,11 @@ class Inventory(Cleep):
 
         # set module is installed
         if module_name not in self.modules and module_name not in local_modules:
-            raise Exception(
-                "Application \"%s\" doesn't exist. Parent app and app dependencies won't be loaded."
-                % module_name
-            )
+            raise Exception("Application \"%s\" doesn't exist. Parent app and app dependencies won't be loaded." % module_name)
         self.modules[module_name]["installed"] = True
 
         # import module file and get module class (single importlib call)
-        local_modules_path = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), self.PYTHON_CLEEP_MODULES_PATH)
-        )
+        local_modules_path = os.path.abspath(os.path.join(os.path.dirname(__file__), self.PYTHON_CLEEP_MODULES_PATH))
         module_dir = os.path.join(local_modules_path, module_name)
         app_filename = resolve_app_filename(module_dir, module_name) or module_name
         class_path = "%s%s.%s" % (
@@ -243,17 +233,12 @@ class Inventory(Cleep):
 
         # enable or not debug
         debug = False
-        if (
-            self.debug_config["trace_enabled"]
-            or module_name in self.debug_config["debug_modules"]
-        ):
+        if self.debug_config["trace_enabled"] or module_name in self.debug_config["debug_modules"]:
             self.logger.debug('Debug enabled for application "%s"', module_name)
             debug = True
 
         # load module dependencies
-        self.logger.trace(
-            'Application "%s" dependencies: %s', module_name, module_class_.MODULE_DEPS
-        )
+        self.logger.trace('Application "%s" dependencies: %s', module_name, module_class_.MODULE_DEPS)
         if module_class_.MODULE_DEPS:
             for dependency in module_class_.MODULE_DEPS:
                 self.logger.trace(
@@ -299,16 +284,12 @@ class Inventory(Cleep):
             getattr(module_class_, "MODULE_URLINFO", None),
             getattr(module_class_, "MODULE_URLHELP", None),
         )
-        fixed_country = self.__fix_country(
-            getattr(module_class_, "MODULE_COUNTRY", None)
-        )
+        fixed_country = self.__fix_country(getattr(module_class_, "MODULE_COUNTRY", None))
 
         # update metadata with module values
         self.modules[module_name].update(
             {
-                "label": getattr(
-                    module_class_, "MODULE_LABEL", module_name.capitalize()
-                ),
+                "label": getattr(module_class_, "MODULE_LABEL", module_name.capitalize()),
                 "description": module_class_.MODULE_DESCRIPTION,
                 "author": getattr(module_class_, "MODULE_AUTHOR", ""),
                 "core": module_name in CORE_MODULES,
@@ -334,27 +315,20 @@ class Inventory(Cleep):
             try:
                 events_broker.load_module_events(module_name)
             except Exception:
-                self.logger.exception(
-                    'Unable to load events for application "%s"', module_name
-                )
+                self.logger.exception('Unable to load events for application "%s"', module_name)
 
         formatters_broker = self.bootstrap.get("formatters_broker")
         if formatters_broker and hasattr(formatters_broker, "load_module_formatters"):
             try:
                 formatters_broker.load_module_formatters(module_name)
             except Exception:
-                self.logger.exception(
-                    'Unable to load formatters for application "%s"', module_name
-                )
+                self.logger.exception('Unable to load formatters for application "%s"', module_name)
 
     def __recompute_compatibility(self):
         """
         Recompute compat/compatible flags for all modules using installed versions and CLEEP_VERSION
         """
-        modules_versions = {
-            module_name: module.get("version", "0.0.0")
-            for module_name, module in self.modules.items()
-        }
+        modules_versions = {module_name: module.get("version", "0.0.0") for module_name, module in self.modules.items()}
         modules_versions["cleep"] = CLEEP_VERSION
         for module in self.modules.values():
             compat = module.get("compat", "")
@@ -395,18 +369,12 @@ class Inventory(Cleep):
         try:
             from cleep.modules.update.install.appssources import AppsSources
         except ImportError:
-            self.logger.warning(
-                "AppsSources unavailable; cannot resolve market catalog for local flag"
-            )
+            self.logger.warning("AppsSources unavailable; cannot resolve market catalog for local flag")
             return set()
         try:
-            market = AppsSources(
-                self.cleep_filesystem, self.task_factory
-            ).get_market()
+            market = AppsSources(self.cleep_filesystem, self.task_factory).get_market()
             names = set((market or {}).get("list", {}).keys())
-            self.logger.debug(
-                "Market catalog apps: %s", sorted(names) if names else []
-            )
+            self.logger.debug("Market catalog apps: %s", sorted(names) if names else [])
             return names
         except Exception:
             self.logger.exception("Unable to load market catalog")
@@ -427,9 +395,7 @@ class Inventory(Cleep):
         self.modules = {}
 
         # Discover applications available on disk
-        local_modules_path = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), self.PYTHON_CLEEP_MODULES_PATH)
-        )
+        local_modules_path = os.path.abspath(os.path.join(os.path.dirname(__file__), self.PYTHON_CLEEP_MODULES_PATH))
         self.logger.debug("Local modules path: %s", local_modules_path)
         if not os.path.exists(local_modules_path):  # pragma: no cover
             raise CommandError("Invalid modules path")
@@ -441,10 +407,7 @@ class Inventory(Cleep):
             if not resolve_app_filename(fpath, module_name):
                 continue
             self.modules[module_name] = {}
-            if (
-                module_name not in CORE_MODULES
-                and module_name not in market_names
-            ):
+            if module_name not in CORE_MODULES and module_name not in market_names:
                 self.logger.debug(
                     'Found local application "%s" (not in market catalog)',
                     module_name,
@@ -460,10 +423,7 @@ class Inventory(Cleep):
         # add default metadata
         # local = not in market (and not core); independent of installed/configured
         for module_name, module in self.modules.items():
-            is_local = (
-                module_name not in CORE_MODULES
-                and module_name not in market_names
-            )
+            is_local = module_name not in CORE_MODULES and module_name not in market_names
             module.update(
                 {
                     "name": module_name,
@@ -492,9 +452,7 @@ class Inventory(Cleep):
                 # failed to load mandatory module
                 self.__modules_in_error[module_name] = str(error)
                 if self.CLEEP_ENV != "ci":
-                    self.logger.exception(
-                        'Core application "%s" exception:', module_name
-                    )
+                    self.logger.exception('Core application "%s" exception:', module_name)
                     self.logger.error(
                         'Unable to load core application "%s". System will be instable',
                         module_name,
@@ -517,20 +475,12 @@ class Inventory(Cleep):
                 self.__load_module(module_name, local_modules)
 
                 # register renderers
-                if module_name in self.__modules_instances and isinstance(
-                    self.__modules_instances[module_name], CleepRenderer
-                ):
-                    config = self.__modules_instances[
-                        module_name
-                    ]._get_renderer_config()
-                    self.formatters_broker.register_renderer(
-                        module_name, config["profiles"]
-                    )
+                if module_name in self.__modules_instances and isinstance(self.__modules_instances[module_name], CleepRenderer):
+                    config = self.__modules_instances[module_name]._get_renderer_config()
+                    self.formatters_broker.register_renderer(module_name, config["profiles"])
 
                 # store rpc wrappers
-                if module_name in self.__modules_instances and isinstance(
-                    self.__modules_instances[module_name], CleepRpcWrapper
-                ):
+                if module_name in self.__modules_instances and isinstance(self.__modules_instances[module_name], CleepRpcWrapper):
                     self.logger.debug('Store RpcWrapper instance "%s"', module_name)
                     self.__rpc_wrappers.append(module_name)
 
@@ -546,10 +496,7 @@ class Inventory(Cleep):
                 if not is_local and self.CLEEP_ENV != "ci":
                     self.crash_report.report_exception(
                         {
-                            "message": (
-                                f'Unable to load application "{module_name}" '
-                                "or one of its dependencies"
-                            ),
+                            "message": (f'Unable to load application "{module_name}" ' "or one of its dependencies"),
                             "module_name": module_name,
                         }
                     )
@@ -568,9 +515,7 @@ class Inventory(Cleep):
         for module_name in self.modules:
             # fix final library status
             if module_name in self.__modules_loaded_as_dependency:
-                self.modules[module_name]["library"] = (
-                    self.__modules_loaded_as_dependency[module_name]
-                )
+                self.modules[module_name]["library"] = self.__modules_loaded_as_dependency[module_name]
 
         # start installed modules
         for module_name, module_ in self.__modules_instances.items():
@@ -611,15 +556,11 @@ class Inventory(Cleep):
             bool: True if everything is started, False if an app is blocked or if one of app startup failed
         """
         if not self.bootstrap["core_join_event"].wait(self.MODULES_SYNC_TIMEOUT):
-            self.logger.fatal(
-                "Startup takes too much time. An app may be blocked. Cleep may not run properly"
-            )
+            self.logger.fatal("Startup takes too much time. An app may be blocked. Cleep may not run properly")
             return False
 
         if len(self.__modules_in_error.keys()) > 0:
-            self.logger.error(
-                "Following apps are in error: %s", self.__modules_in_error
-            )
+            self.logger.error("Following apps are in error: %s", self.__modules_in_error)
             return False
 
         return True
@@ -700,13 +641,9 @@ class Inventory(Cleep):
         for module_name in self.__modules_instances:
             try:
                 if isinstance(self.__modules_instances[module_name], CleepModule):
-                    devices[module_name] = self.__modules_instances[
-                        module_name
-                    ].get_module_devices()
+                    devices[module_name] = self.__modules_instances[module_name].get_module_devices()
             except Exception:
-                self.logger.exception(
-                    'Unable to get devices of application "%s"', module_name
-                )
+                self.logger.exception('Unable to get devices of application "%s"', module_name)
 
         return devices
 
@@ -741,9 +678,7 @@ class Inventory(Cleep):
         if with_config:
             try:
                 module["config"] = (
-                    self.__modules_instances[module_name].get_module_config()
-                    if module_name in self.__modules_instances
-                    else {}
+                    self.__modules_instances[module_name].get_module_config() if module_name in self.__modules_instances else {}
                 )
             except Exception:
                 self.logger.exception(
@@ -761,11 +696,7 @@ class Inventory(Cleep):
         module["started"] = self.__is_module_started(module_name)
 
         # add library is loaded by
-        module["loadedby"] = (
-            self.__dependencies[module_name]
-            if module_name in self.__dependencies
-            else []
-        )
+        module["loadedby"] = self.__dependencies[module_name] if module_name in self.__dependencies else []
 
         return module
 
@@ -784,15 +715,11 @@ class Inventory(Cleep):
         """
         configs = {}
 
-        installed_apps = self._get_modules(
-            lambda name, module, modules: name in modules and modules[name]["installed"]
-        )
+        installed_apps = self._get_modules(lambda name, module, modules: name in modules and modules[name]["installed"])
         for app_name, app in installed_apps.items():
             try:
                 configs[app_name] = (
-                    self.__modules_instances[app_name].get_module_config()
-                    if app_name in self.__modules_instances
-                    else {}
+                    self.__modules_instances[app_name].get_module_config() if app_name in self.__modules_instances else {}
                 )
             except:
                 self.logger.exception('Unable to get app "%s" config', app_name)
@@ -812,11 +739,7 @@ class Inventory(Cleep):
             return False
 
         # also check if thread is running
-        return (
-            self.__modules_instances[module_name].is_alive()
-            if started and module_name in self.__modules_instances
-            else False
-        )
+        return self.__modules_instances[module_name].is_alive() if started and module_name in self.__modules_instances else False
 
     def get_modules(self):
         """
@@ -840,21 +763,15 @@ class Inventory(Cleep):
                 }
 
         """
-        installed_modules = self._get_modules(
-            lambda name, module, modules: name in modules and modules[name]["installed"]
-        )
+        installed_modules = self._get_modules(lambda name, module, modules: name in modules and modules[name]["installed"])
         modules = {}
 
         for module_name, module in installed_modules.items():
             try:
-                modules[module_name] = self.get_module_infos(
-                    module_name, with_config=False
-                )
+                modules[module_name] = self.get_module_infos(module_name, with_config=False)
 
             except Exception:  # pragma: no cover
-                self.logger.exception(
-                    'Unable to get data from application "%s"', module_name
-                )
+                self.logger.exception('Unable to get data from application "%s"', module_name)
 
         return modules
 
@@ -888,9 +805,7 @@ class Inventory(Cleep):
 
         all_modules = copy.deepcopy(self.modules)
         filtered_modules = {}
-        for module_name, module in {
-            k: v for k, v in all_modules.items() if module_filter(k, v, all_modules)
-        }.items():
+        for module_name, module in {k: v for k, v in all_modules.items() if module_filter(k, v, all_modules)}.items():
             filtered_modules[module_name] = module
 
         return filtered_modules
@@ -909,11 +824,7 @@ class Inventory(Cleep):
 
         """
         if module is not None:
-            return (
-                self.__modules_instances[module].get_module_commands()
-                if module in self.__modules_instances
-                else []
-            )
+            return self.__modules_instances[module].get_module_commands() if module in self.__modules_instances else []
 
         return {
             module_name: module_instance.get_module_commands()
@@ -997,14 +908,10 @@ class Inventory(Cleep):
 
             # get debug status
             try:
-                debugs[module] = {
-                    "debug": self.__modules_instances[module].is_debug_enabled()
-                }
+                debugs[module] = {"debug": self.__modules_instances[module].is_debug_enabled()}
 
             except:
-                self.logger.exception(
-                    "Unable to get application %s debug status:", module
-                )
+                self.logger.exception("Unable to get application %s debug status:", module)
                 debugs[module] = {"debug": False}
 
         # append core modules
@@ -1134,9 +1041,7 @@ class Inventory(Cleep):
         """
         self.logger.info("========== MEMORY STATUS ==========")
         for module_name, module_instance in self.__modules_instances.items():
-            self.logger.info(
-                " - %s: %d", (module_name, self.__get_object_size(module_instance))
-            )
+            self.logger.info(" - %s: %d", (module_name, self.__get_object_size(module_instance)))
 
     def get_apps_health(self):
         """
@@ -1146,9 +1051,7 @@ class Inventory(Cleep):
             list: list of not started application names
         """
         health = {}
-        installed_modules = self._get_modules(
-            lambda name, module, modules: name in modules and modules[name]["installed"]
-        )
+        installed_modules = self._get_modules(lambda name, module, modules: name in modules and modules[name]["installed"])
         for module_name in installed_modules:
             health[module_name] = self.__is_module_started(module_name)
 

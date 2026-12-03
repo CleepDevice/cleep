@@ -1,13 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-from cleep.libs.commands.rfkill import Rfkill
-from cleep.libs.tests.lib import TestLib
-import unittest
 import logging
+import os
+import unittest
 from unittest.mock import Mock, patch
+
+from cleep.libs.commands.rfkill import Rfkill
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -29,11 +30,12 @@ OUTPUT_NO_BLUETOOTH = """{
    ]
 }"""
 
+
 class TestsRfkill(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(level=LOG_LEVEL, format=u'%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s')
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
         self.r = Rfkill()
 
     def tearDown(self):
@@ -41,43 +43,38 @@ class TestsRfkill(unittest.TestCase):
 
     def make_command_resp(self, return_code=0, stdout=[]):
         return {
-            'returncode': return_code,
-            'killed': False,
-            'error': False,
-            'stderr': [],
-            'stdout': stdout,
+            "returncode": return_code,
+            "killed": False,
+            "error": False,
+            "stderr": [],
+            "stdout": stdout,
         }
 
-    @patch('cleep.libs.commands.rfkill.os.path.exists')
+    @patch("cleep.libs.commands.rfkill.os.path.exists")
     def test_is_installed(self, mock_exists):
         mock_exists.return_value = True
 
         self.assertTrue(self.r.is_installed())
 
-    @patch('cleep.libs.commands.rfkill.os.path.exists')
+    @patch("cleep.libs.commands.rfkill.os.path.exists")
     def test_is_installed(self, mock_exists):
         mock_exists.return_value = False
 
         self.assertFalse(self.r.is_installed())
 
     def test_get_wifi_infos(self):
-        self.r.command = Mock(return_value=self.make_command_resp(stdout=OUTPUT_GENERIC.split('\n')))
+        self.r.command = Mock(return_value=self.make_command_resp(stdout=OUTPUT_GENERIC.split("\n")))
 
         infos = self.r.get_wifi_infos()
-        logging.debug('Infos: %s' % infos)
+        logging.debug("Infos: %s" % infos)
 
-        self.assertDictEqual(infos, {
-            'device': 'phy0',
-            'id': 0,
-            'desc': 'Wireless LAN',
-            'blocked': True
-        })
+        self.assertDictEqual(infos, {"device": "phy0", "id": 0, "desc": "Wireless LAN", "blocked": True})
 
     def test_get_wifi_command_failed(self):
         self.r.command = Mock(return_value=self.make_command_resp(return_code=1))
 
         infos = self.r.get_wifi_infos()
-        logging.debug('Infos: %s' % infos)
+        logging.debug("Infos: %s" % infos)
 
         self.assertIsNone(infos)
 
@@ -85,28 +82,23 @@ class TestsRfkill(unittest.TestCase):
         self.r.command = Mock(return_value=self.make_command_resp(stdout=OUTPUT_NO_WLAN))
 
         infos = self.r.get_wifi_infos()
-        logging.debug('Infos: %s' % infos)
+        logging.debug("Infos: %s" % infos)
 
         self.assertIsNone(infos)
 
     def test_get_bluetooth_infos(self):
-        self.r.command = Mock(return_value=self.make_command_resp(stdout=OUTPUT_GENERIC.split('\n')))
+        self.r.command = Mock(return_value=self.make_command_resp(stdout=OUTPUT_GENERIC.split("\n")))
 
         infos = self.r.get_bluetooth_infos()
-        logging.debug('Infos: %s' % infos)
+        logging.debug("Infos: %s" % infos)
 
-        self.assertDictEqual(infos, {
-            'device': 'hci0',
-            'id': 1,
-            'desc': 'Bluetooth',
-            'blocked': False
-        })
+        self.assertDictEqual(infos, {"device": "hci0", "id": 1, "desc": "Bluetooth", "blocked": False})
 
     def test_get_bluetooth_command_failed(self):
         self.r.command = Mock(return_value=self.make_command_resp(return_code=1))
 
         infos = self.r.get_bluetooth_infos()
-        logging.debug('Infos: %s' % infos)
+        logging.debug("Infos: %s" % infos)
 
         self.assertIsNone(infos)
 
@@ -114,7 +106,7 @@ class TestsRfkill(unittest.TestCase):
         self.r.command = Mock(return_value=self.make_command_resp(stdout=OUTPUT_NO_BLUETOOTH))
 
         infos = self.r.get_bluetooth_infos()
-        logging.debug('Infos: %s' % infos)
+        logging.debug("Infos: %s" % infos)
 
         self.assertIsNone(infos)
 
@@ -123,21 +115,21 @@ class TestsRfkill(unittest.TestCase):
 
         self.assertTrue(self.r._Rfkill__block_device(0, True))
 
-        self.r.command.assert_called_with('/usr/sbin/rfkill block 0')
+        self.r.command.assert_called_with("/usr/sbin/rfkill block 0")
 
     def test_private_block_device_unblock_device(self):
         self.r.command = Mock(return_value=self.make_command_resp(return_code=0))
 
         self.assertTrue(self.r._Rfkill__block_device(1, False))
 
-        self.r.command.assert_called_with('/usr/sbin/rfkill unblock 1')
+        self.r.command.assert_called_with("/usr/sbin/rfkill unblock 1")
 
     def test_private_block_device_unblock_all(self):
         self.r.command = Mock(return_value=self.make_command_resp(return_code=0))
 
         self.assertTrue(self.r._Rfkill__block_device(None, False))
 
-        self.r.command.assert_called_with('/usr/sbin/rfkill unblock all')
+        self.r.command.assert_called_with("/usr/sbin/rfkill unblock all")
 
     def test_private_block_device_command_failed(self):
         self.r.command = Mock(return_value=self.make_command_resp(return_code=1))

@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import time
-import logging
 import copy
-from cleep.libs.drivers.driver import Driver
+import logging
+import time
+
 from cleep.exception import InvalidParameter, MissingParameter
+from cleep.libs.drivers.driver import Driver
 
 
 class Drivers:
@@ -47,13 +48,9 @@ class Drivers:
         if driver.name is None or len(driver.name) == 0:
             raise InvalidParameter("Driver name is missing")
         if driver.type not in self.drivers:
-            raise InvalidParameter(
-                'Driver must be one of existing driver type (found "%s")' % driver.type
-            )
+            raise InvalidParameter('Driver must be one of existing driver type (found "%s")' % driver.type)
 
-        self.logger.info(
-            '%s driver "%s" registered' % (driver.type.capitalize(), driver.name)
-        )
+        self.logger.info('%s driver "%s" registered' % (driver.type.capitalize(), driver.name))
         self.drivers[driver.type][driver.name] = driver
 
     def unregister(self, driver):
@@ -67,7 +64,7 @@ class Drivers:
             raise InvalidParameter('Parameter "driver" is invalid')
         found_driver = self.get_driver(driver.type, driver.name)
         if not found_driver:
-            raise InvalidParameter('Driver not found')
+            raise InvalidParameter("Driver not found")
 
         self.logger.info(f'Unregister driver "{driver.name}"')
         del self.drivers[driver.type][driver.name]
@@ -94,9 +91,7 @@ class Drivers:
         if driver_type is None or len(driver_type) == 0:
             raise MissingParameter('Parameter "driver_type" is missing')
         if driver_type not in self.drivers:
-            raise InvalidParameter(
-                'Driver must be one of existing driver type (found "%s")' % driver_type
-            )
+            raise InvalidParameter('Driver must be one of existing driver type (found "%s")' % driver_type)
 
         return copy.copy(self.drivers[driver_type])
 
@@ -118,14 +113,8 @@ class Drivers:
         if driver_type is None or len(driver_type) == 0:
             raise MissingParameter('Parameter "driver_type" is missing')
         if driver_type not in self.drivers:
-            raise InvalidParameter(
-                'Driver must be one of existing driver type (found "%s")' % driver_type
-            )
+            raise InvalidParameter('Driver must be one of existing driver type (found "%s")' % driver_type)
         if driver_name is None or len(driver_name) == 0:
             raise MissingParameter('Parameter "driver_name" is missing')
 
-        return (
-            self.drivers[driver_type][driver_name]
-            if driver_name in self.drivers[driver_type]
-            else None
-        )
+        return self.drivers[driver_type][driver_name] if driver_name in self.drivers[driver_type] else None

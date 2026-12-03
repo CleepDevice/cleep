@@ -1,16 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import datetime
+import logging
 import os
+import unittest
+from unittest.mock import Mock, patch
+
+from dateutil.tz import gettz
 
 from cleep.libs.internals.sun import Sun
-from cleep.libs.tests.lib import TestLib
-import unittest
-import logging
-import datetime
-from dateutil.tz import gettz
-from unittest.mock import Mock, patch
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -29,7 +30,7 @@ class SunTests(unittest.TestCase):
         TestLib()
         logging.basicConfig(
             level=LOG_LEVEL,
-            format=u"%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
+            format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
         )
 
         self.s = Sun()

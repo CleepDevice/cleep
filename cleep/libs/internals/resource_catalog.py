@@ -44,11 +44,10 @@ second claim is refused (log + on-demand only for that app).
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 from enum import IntEnum
-import uuid
 from typing import Sequence
-
 
 AUDIO_PLAYBACK = "audio.playback"
 AUDIO_CAPTURE = "audio.capture"

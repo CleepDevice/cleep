@@ -1,20 +1,20 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-
-from cleep.libs.internals.cleepfilesystem import CleepFilesystem
-from cleep.libs.tests.lib import TestLib
-from cleep.exception import InvalidParameter
-import unittest
-import logging
-from unittest.mock import Mock, patch
-import time
 import io
 import json
+import logging
+import os
 import shutil
+import time
+import unittest
 from distutils import dir_util
+from unittest.mock import Mock, patch
+
+from cleep.exception import InvalidParameter
+from cleep.libs.internals.cleepfilesystem import CleepFilesystem
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -351,14 +351,10 @@ class CleepFilesystemTests(unittest.TestCase):
         self.c._CleepFilesystem__disable_write = Mock()
         self.c.rw.is_path_on_root.return_value = False
 
-        with patch(
-            "cleep.libs.internals.cleepfilesystem.shutil.move", return_value=None
-        ):
+        with patch("cleep.libs.internals.cleepfilesystem.shutil.move", return_value=None):
             self.assertTrue(self.c.move("/boot/a.txt", "/boot/b.txt"))
 
-        self.c._CleepFilesystem__enable_write.assert_called_once_with(
-            root=False, boot=True
-        )
+        self.c._CleepFilesystem__enable_write.assert_called_once_with(root=False, boot=True)
         disable_args = self.c._CleepFilesystem__disable_write.call_args[0]
         self.assertFalse(disable_args[1])
         self.assertTrue(disable_args[2])
@@ -646,9 +642,7 @@ class CleepFilesystemTests(unittest.TestCase):
         res = self.c.rsync("src", "dst")
 
         self.assertTrue(res)
-        mock_console.return_value.command.assert_called_with(
-            '/usr/bin/rsync -ah --delete --exclude=".*" src dst'
-        )
+        mock_console.return_value.command.assert_called_with('/usr/bin/rsync -ah --delete --exclude=".*" src dst')
 
     @patch("cleep.libs.internals.cleepfilesystem.Console")
     def test_rsync_command_failed(self, mock_console):

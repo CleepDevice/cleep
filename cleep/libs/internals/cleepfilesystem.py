@@ -1,17 +1,18 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.internals.console import Console
-from cleep.libs.internals.readwrite import ReadWrite, ReadWriteContext
-from cleep.exception import InvalidParameter
-import logging
-import os
-from threading import Timer, Lock
 import io
-import shutil
 import json
 import locale
+import logging
+import os
+import shutil
 from distutils import dir_util
+from threading import Lock, Timer
+
+from cleep.exception import InvalidParameter
+from cleep.libs.internals.console import Console
+from cleep.libs.internals.readwrite import ReadWrite, ReadWriteContext
 
 
 class CleepFilesystem:
@@ -116,9 +117,7 @@ class CleepFilesystem:
         """
         if self._path_policy == self.POLICY_OFF or not self._allowed_roots:
             return True
-        return any(
-            self.is_path_under(path, root) for root in self._allowed_roots
-        )
+        return any(self.is_path_under(path, root) for root in self._allowed_roots)
 
     def _check_write_path(self, path, action):
         """Warn or deny when ``path`` is outside allowed roots."""
@@ -127,14 +126,11 @@ class CleepFilesystem:
         if self.is_path_allowed(path):
             return
 
-        message = (
-            'Module "%s" %s path outside allowed dirs: "%s" (allowed=%s)'
-            % (
-                self._path_module_name or "?",
-                action,
-                path,
-                list(self._allowed_roots),
-            )
+        message = 'Module "%s" %s path outside allowed dirs: "%s" (allowed=%s)' % (
+            self._path_module_name or "?",
+            action,
+            path,
+            list(self._allowed_roots),
         )
         if self._path_policy == self.POLICY_DENY:
             self.logger.error(message)
@@ -152,11 +148,7 @@ class CleepFilesystem:
             raise ValueError('Invalid filesystem policy "%s"' % policy)
         self._path_policy = policy
         self._path_module_name = module_name
-        self._allowed_roots = tuple(
-            os.path.realpath(os.path.abspath(root))
-            for root in (allowed_roots or ())
-            if root
-        )
+        self._allowed_roots = tuple(os.path.realpath(os.path.abspath(root)) for root in (allowed_roots or ()) if root)
 
     def _get_counters(self):  # pragma: no cover
         """
@@ -290,14 +282,10 @@ class CleepFilesystem:
         # increase usage counter
         if root:
             self.__counter_root += 1
-            self.logger.trace(
-                "Increase root counter (counter_root=%s)" % self.__counter_root
-            )
+            self.logger.trace("Increase root counter (counter_root=%s)" % self.__counter_root)
         if boot:
             self.__counter_boot += 1
-            self.logger.trace(
-                "Increase boot counter (counter_boot=%s)" % self.__counter_boot
-            )
+            self.logger.trace("Increase boot counter (counter_boot=%s)" % self.__counter_boot)
 
         # release lock
         self.logger.trace("Release lock in enable_write")
@@ -315,38 +303,27 @@ class CleepFilesystem:
         process_root = True
         if root and self.__counter_root == 0:
             # not in writing mode
-            self.logger.warning(
-                "Root partition not in writing mode, a bug surely exist!"
-            )
+            self.logger.warning("Root partition not in writing mode, a bug surely exist!")
             self.logger.trace("Release lock in disable_write")
             process_root = False
         process_boot = True
         if boot and self.__counter_boot == 0:
             # not in writing mode
-            self.logger.warning(
-                "Boot partition not in writing mode, a bug surely exist!"
-            )
+            self.logger.warning("Boot partition not in writing mode, a bug surely exist!")
             self.logger.trace("Release lock in disable_write")
             process_boot = False
 
         # decrease usage counter
         if root and process_root:
             self.__counter_root -= 1
-            self.logger.trace(
-                "Decrease root counter (counter_boot=%s)" % self.__counter_root
-            )
+            self.logger.trace("Decrease root counter (counter_boot=%s)" % self.__counter_root)
         if boot and process_boot:
             self.__counter_boot -= 1
-            self.logger.trace(
-                "Decrease root counter (counter_root=%s)" % self.__counter_root
-            )
+            self.logger.trace("Decrease root counter (counter_root=%s)" % self.__counter_root)
 
         # disable write after debounce time
         if root and self.__counter_root == 0 and process_root:
-            self.logger.trace(
-                "Launch debounce timer for root partition (duration=%s)"
-                % self.DEBOUNCE_DURATION
-            )
+            self.logger.trace("Launch debounce timer for root partition (duration=%s)" % self.DEBOUNCE_DURATION)
             self.__debounce_timer_root = Timer(
                 self.DEBOUNCE_DURATION,
                 self.__really_disable_write,
@@ -354,10 +331,7 @@ class CleepFilesystem:
             )
             self.__debounce_timer_root.start()
         if boot and self.__counter_boot == 0 and process_boot:
-            self.logger.trace(
-                "Launch debounce timer for boot partition (duration=%s)"
-                % self.DEBOUNCE_DURATION
-            )
+            self.logger.trace("Launch debounce timer for boot partition (duration=%s)" % self.DEBOUNCE_DURATION)
             self.__debounce_timer_boot = Timer(
                 self.DEBOUNCE_DURATION,
                 self.__really_disable_write,
@@ -431,9 +405,7 @@ class CleepFilesystem:
         """
         # enable writings if necessary
         read_mode = mode.find("r") >= 0 and not mode.find("+") >= 0
-        self.logger.trace(
-            "Open %s read_mode=%s rofs=%s" % (path, read_mode, self.is_readonly_fs)
-        )
+        self.logger.trace("Open %s read_mode=%s rofs=%s" % (path, read_mode, self.is_readonly_fs))
         if self.is_readonly_fs and not read_mode and not self.__is_on_tmp(path):
             root = self.rw.is_path_on_root(path)
             self.__enable_write(root=root, boot=not root)
@@ -455,10 +427,7 @@ class CleepFilesystem:
 
             # error occured, disable write and rethrow exception
             read_mode = mode.find("r") >= 0 and not mode.find("+") >= 0
-            self.logger.trace(
-                "Open (finally) %s read_mode=%s rofs=%s"
-                % (path, read_mode, self.is_readonly_fs)
-            )
+            self.logger.trace("Open (finally) %s read_mode=%s rofs=%s" % (path, read_mode, self.is_readonly_fs))
             if self.is_readonly_fs and not read_mode and not self.__is_on_tmp(path):
                 root = self.rw.is_path_on_root(path)
                 context = ReadWriteContext()
@@ -490,10 +459,7 @@ class CleepFilesystem:
         finally:
             # disable writings in all cases
             read_mode = fd.mode.find("r") >= 0 and not fd.mode.find("+") >= 0
-            self.logger.trace(
-                "Close (finally) %s read_mode=%s ro=%s"
-                % (fd.name, read_mode, self.is_readonly_fs)
-            )
+            self.logger.trace("Close (finally) %s read_mode=%s ro=%s" % (fd.name, read_mode, self.is_readonly_fs))
             if self.is_readonly_fs and not read_mode and not self.__is_on_tmp(fd.name):
                 context = ReadWriteContext()
                 context.src = fd.name
@@ -636,9 +602,7 @@ class CleepFilesystem:
             bool: True if operation succeed
         """
         # enable writings if necessary
-        if self.is_readonly_fs and (
-            not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)
-        ):
+        if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)):
             root = self.rw.is_path_on_root(src) or self.rw.is_path_on_root(dst)
             boot = not self.rw.is_path_on_root(src) or not self.rw.is_path_on_root(dst)
             self.__enable_write(root=root, boot=boot)
@@ -649,13 +613,10 @@ class CleepFilesystem:
             return True
 
         except:
-            self.logger.exception(
-                'Exception moving directory from "%s" to "%s"' % (src, dst)
-            )
+            self.logger.exception('Exception moving directory from "%s" to "%s"' % (src, dst))
             self.__report_exception(
                 {
-                    "message": 'Exception moving directory from "%s" to "%s"'
-                    % (src, dst),
+                    "message": 'Exception moving directory from "%s" to "%s"' % (src, dst),
                     "src": src,
                     "dst": dst,
                 }
@@ -664,9 +625,7 @@ class CleepFilesystem:
 
         finally:
             # disable writings
-            if self.is_readonly_fs and (
-                not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)
-            ):
+            if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)):
                 context = ReadWriteContext()
                 context.src = src
                 context.dst = dst
@@ -688,9 +647,7 @@ class CleepFilesystem:
             bool: True if operation succeed
         """
         # enable writings if necessary
-        if self.is_readonly_fs and (
-            not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)
-        ):
+        if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)):
             root = self.rw.is_path_on_root(src) or self.rw.is_path_on_root(dst)
             boot = not self.rw.is_path_on_root(src) or not self.rw.is_path_on_root(dst)
             self.logger.trace("root=%s boot=%s src=%s dst=%s" % (root, boot, src, dst))
@@ -713,9 +670,7 @@ class CleepFilesystem:
 
         finally:
             # disable writings
-            if self.is_readonly_fs and (
-                not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)
-            ):
+            if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)):
                 context = ReadWriteContext()
                 context.src = src
                 context.dst = dst
@@ -737,9 +692,7 @@ class CleepFilesystem:
             bool: True if operation succeed
         """
         # enable writings if necessary
-        if self.is_readonly_fs and (
-            not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)
-        ):
+        if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)):
             root = self.rw.is_path_on_root(src) or self.rw.is_path_on_root(dst)
             boot = not self.rw.is_path_on_root(src) or not self.rw.is_path_on_root(dst)
             self.__enable_write(root=root, boot=boot)
@@ -761,9 +714,7 @@ class CleepFilesystem:
 
         finally:
             # disable writings
-            if self.is_readonly_fs and (
-                not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)
-            ):
+            if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)):
                 context = ReadWriteContext()
                 context.src = src
                 context.dst = dst
@@ -786,9 +737,7 @@ class CleepFilesystem:
             bool: True if operation succeed
         """
         # enable writings if necessary
-        if self.is_readonly_fs and (
-            not self.__is_on_tmp(src) or not self.__is_on_tmp(link)
-        ):
+        if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(link)):
             root = self.rw.is_path_on_root(src) or self.rw.is_path_on_root(link)
             boot = not self.rw.is_path_on_root(src) or not self.rw.is_path_on_root(link)
             self.__enable_write(root=root, boot=boot)
@@ -805,9 +754,7 @@ class CleepFilesystem:
             return True if os.path.exists(link) and os.path.islink(link) else False
 
         except:
-            self.logger.exception(
-                'Exception creating symlink from "%s" to "%s"' % (src, link)
-            )
+            self.logger.exception('Exception creating symlink from "%s" to "%s"' % (src, link))
             self.__report_exception(
                 {
                     "message": 'Exception symlinking "%s" to "%s"' % (src, link),
@@ -819,9 +766,7 @@ class CleepFilesystem:
 
         finally:
             # disable writings
-            if self.is_readonly_fs and (
-                not self.__is_on_tmp(src) or not self.__is_on_tmp(link)
-            ):
+            if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(link)):
                 context = ReadWriteContext()
                 context.src = src
                 context.link = link
@@ -867,9 +812,7 @@ class CleepFilesystem:
 
         except:
             self.logger.exception('Exception removing "%s"' % path)
-            self.__report_exception(
-                {"message": 'Exception removing "%s"' % path, "path": path}
-            )
+            self.__report_exception({"message": 'Exception removing "%s"' % path, "path": path})
             return False
 
         finally:
@@ -906,9 +849,7 @@ class CleepFilesystem:
 
         except:
             self.logger.exception('Exception removing directory "%s"' % path)
-            self.__report_exception(
-                {"message": 'Exception removing directory "%s"' % path, "path": path}
-            )
+            self.__report_exception({"message": 'Exception removing directory "%s"' % path, "path": path})
             return False
 
         finally:
@@ -950,9 +891,7 @@ class CleepFilesystem:
 
         except:
             self.logger.exception('Exception creating "%s"' % path)
-            self.__report_exception(
-                {"message": 'Exception creating "%s"' % path, "path": path}
-            )
+            self.__report_exception({"message": 'Exception creating "%s"' % path, "path": path})
             return False
 
         finally:
@@ -1004,9 +943,7 @@ class CleepFilesystem:
             bool: True if operation succeed
         """
         # enable writings if necessary
-        if self.is_readonly_fs and (
-            not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)
-        ):
+        if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)):
             root = self.rw.is_path_on_root(src) or self.rw.is_path_on_root(dst)
             boot = not self.rw.is_path_on_root(src) or not self.rw.is_path_on_root(dst)
             self.__enable_write(root=root, boot=boot)
@@ -1018,8 +955,7 @@ class CleepFilesystem:
             self.logger.debug("%s resp: %s" % (cmd, resp))
             if resp["returncode"] != 0:
                 self.logger.error(
-                    'Error occured during rsync command execution "%s" (return code %s)'
-                    % (cmd, console.get_last_return_code())
+                    'Error occured during rsync command execution "%s" (return code %s)' % (cmd, console.get_last_return_code())
                 )
                 return False
             return True
@@ -1038,9 +974,7 @@ class CleepFilesystem:
 
         finally:
             # disable writings
-            if self.is_readonly_fs and (
-                not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)
-            ):
+            if self.is_readonly_fs and (not self.__is_on_tmp(src) or not self.__is_on_tmp(dst)):
                 context = ReadWriteContext()
                 context.src = src
                 context.dst = dst

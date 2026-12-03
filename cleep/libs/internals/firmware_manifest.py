@@ -63,9 +63,7 @@ KIND_MICROPYTHON_RUNTIME_LEGACY = "micropython-runtime"
 KIND_MICROPYTHON_APP_LEGACY = "micropython-app"
 
 ALLOWED_KINDS = frozenset({KIND_UF2, KIND_MICROPYTHON})
-UF2_KINDS = frozenset(
-    {KIND_UF2, KIND_NATIVE_LEGACY, KIND_MICROPYTHON_RUNTIME_LEGACY}
-)
+UF2_KINDS = frozenset({KIND_UF2, KIND_NATIVE_LEGACY, KIND_MICROPYTHON_RUNTIME_LEGACY})
 
 ALLOWED_TARGETS = frozenset(
     {
@@ -214,8 +212,7 @@ def write_build_stamp(
         "version": version,
         "sources_hash": compute_sources_hash(source_dir),
         "sdk_revision": sdk_revision or "",
-        "built_at": built_at
-        or datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "built_at": built_at or datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
     }
     path = stamp_path(source_dir)
     with open(path, "w", encoding="utf-8") as handle:
@@ -269,9 +266,7 @@ def evaluate_uf2_build_status(
     if stamp_version != version or stamp_hash != sources_hash:
         return {
             "status": UF2_STATUS_STALE,
-            "message": (
-                "UF2 build is stale — rebuild after source or version change"
-            ),
+            "message": ("UF2 build is stale — rebuild after source or version change"),
             "version": version,
             "sources_hash": sources_hash,
             "stamp": stamp,
@@ -349,9 +344,7 @@ def manifest_path_for_zip(zip_path: str) -> str:
 
 def zip_path_for_manifest(manifest_path: str) -> str:
     if not manifest_path.endswith(MANIFEST_EXT):
-        raise FirmwareManifestError(
-            'Firmware manifest must end with "%s"' % MANIFEST_EXT
-        )
+        raise FirmwareManifestError('Firmware manifest must end with "%s"' % MANIFEST_EXT)
     return manifest_path[: -len(MANIFEST_EXT)] + ZIP_EXT
 
 
@@ -369,9 +362,7 @@ def _load_json_object(path: str) -> dict[str, Any]:
         with open(path, "r", encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise FirmwareManifestError(
-            'Unable to read manifest "%s": %s' % (path, error)
-        ) from error
+        raise FirmwareManifestError('Unable to read manifest "%s": %s' % (path, error)) from error
     if not isinstance(data, dict):
         raise FirmwareManifestError("Manifest root must be a JSON object")
     return data
@@ -380,10 +371,7 @@ def _load_json_object(path: str) -> dict[str, Any]:
 def _validate_common_fields(data: dict[str, Any], *, published: bool) -> None:
     schema_version = data.get("schema_version", data.get("version"))
     if schema_version != SUPPORTED_SCHEMA_VERSION:
-        raise FirmwareManifestError(
-            "Unsupported schema_version %r (expected %s)"
-            % (schema_version, SUPPORTED_SCHEMA_VERSION)
-        )
+        raise FirmwareManifestError("Unsupported schema_version %r (expected %s)" % (schema_version, SUPPORTED_SCHEMA_VERSION))
 
     _require_str(data, "name")
 
@@ -395,9 +383,7 @@ def _validate_common_fields(data: dict[str, Any], *, published: bool) -> None:
     version_key = "version" if "version" in data else "firmware_version"
     firmware_version = _require_str(data, version_key)
     if not _FW_VERSION_RE.match(firmware_version):
-        raise FirmwareManifestError(
-            'Invalid version "%s" (expected X.Y.Z)' % firmware_version
-        )
+        raise FirmwareManifestError('Invalid version "%s" (expected X.Y.Z)' % firmware_version)
     data["version"] = firmware_version
 
     targets = data.get("targets")
@@ -405,16 +391,11 @@ def _validate_common_fields(data: dict[str, Any], *, published: bool) -> None:
         raise FirmwareManifestError('Manifest field "targets" must be a non-empty list')
     for target in targets:
         if not isinstance(target, str) or target not in ALLOWED_TARGETS:
-            raise FirmwareManifestError(
-                "Invalid target %r (allowed: %s)"
-                % (target, ", ".join(sorted(ALLOWED_TARGETS)))
-            )
+            raise FirmwareManifestError("Invalid target %r (allowed: %s)" % (target, ", ".join(sorted(ALLOWED_TARGETS))))
 
     kind = normalize_kind(_require_str(data, "kind"))
     if kind not in ALLOWED_KINDS:
-        raise FirmwareManifestError(
-            'Invalid kind "%s" (allowed: %s)' % (kind, ", ".join(sorted(ALLOWED_KINDS)))
-        )
+        raise FirmwareManifestError('Invalid kind "%s" (allowed: %s)' % (kind, ", ".join(sorted(ALLOWED_KINDS))))
     data["kind"] = kind
 
     if "description" in data and data["description"] is not None:
@@ -428,15 +409,11 @@ def _validate_common_fields(data: dict[str, Any], *, published: bool) -> None:
 
         date = _require_str(data, "date")
         if not _DATE_RE.match(date):
-            raise FirmwareManifestError(
-                'Invalid date "%s" (expected YYYY-MM-DD)' % date
-            )
+            raise FirmwareManifestError('Invalid date "%s" (expected YYYY-MM-DD)' % date)
 
         digest = _require_str(data, "hash")
         if not _HASH_RE.match(digest):
-            raise FirmwareManifestError(
-                'Invalid hash "%s" (expected sha256:<64 hex chars>)' % digest
-            )
+            raise FirmwareManifestError('Invalid hash "%s" (expected sha256:<64 hex chars>)' % digest)
 
 
 def load_author_manifest(manifest_path: str) -> dict[str, Any]:
@@ -453,24 +430,15 @@ def load_author_manifest(manifest_path: str) -> dict[str, Any]:
         "requires_bootsel",
     ):
         if forbidden in data and data[forbidden] not in (None, ""):
-            raise FirmwareManifestError(
-                'Author manifest must not set "%s" (filled when building the package)'
-                % forbidden
-            )
+            raise FirmwareManifestError('Author manifest must not set "%s" (filled when building the package)' % forbidden)
     raw_kind = data.get("kind")
     if raw_kind in {KIND_NATIVE_LEGACY, KIND_MICROPYTHON_RUNTIME_LEGACY}:
-        raise FirmwareManifestError(
-            'Author manifest kind "%s" is obsolete; use "uf2" instead' % raw_kind
-        )
+        raise FirmwareManifestError('Author manifest kind "%s" is obsolete; use "uf2" instead' % raw_kind)
     if raw_kind == KIND_MICROPYTHON_APP_LEGACY:
-        raise FirmwareManifestError(
-            'Author manifest kind "micropython-app" is obsolete; use "micropython"'
-        )
+        raise FirmwareManifestError('Author manifest kind "micropython-app" is obsolete; use "micropython"')
     if "version" in data and "schema_version" not in data and data.get("version") == 1:
         # Ambiguous old shape — require schema_version explicitly for authors
-        raise FirmwareManifestError(
-            'Author manifest must use "schema_version" (integer) and "version" (X.Y.Z string)'
-        )
+        raise FirmwareManifestError('Author manifest must use "schema_version" (integer) and "version" (X.Y.Z string)')
     _validate_common_fields(data, published=False)
     data["schema_version"] = SUPPORTED_SCHEMA_VERSION
     return data
@@ -482,9 +450,7 @@ def load_manifest(manifest_path: str) -> dict[str, Any]:
     """
     data = _load_json_object(manifest_path)
     # Normalize legacy keys before validation
-    if "schema_version" not in data and "version" in data and isinstance(
-        data.get("version"), int
-    ):
+    if "schema_version" not in data and "version" in data and isinstance(data.get("version"), int):
         data["schema_version"] = data.pop("version")
     if "version" not in data and "firmware_version" in data:
         data["version"] = data["firmware_version"]
@@ -497,10 +463,7 @@ def load_manifest(manifest_path: str) -> dict[str, Any]:
     expected_basename = firmware_id + MANIFEST_EXT
     basename = os.path.basename(manifest_path)
     if basename != expected_basename:
-        raise FirmwareManifestError(
-            'Manifest filename "%s" must match id ("%s")'
-            % (basename, expected_basename)
-        )
+        raise FirmwareManifestError('Manifest filename "%s" must match id ("%s")' % (basename, expected_basename))
     data["schema_version"] = SUPPORTED_SCHEMA_VERSION
     return data
 
@@ -517,43 +480,30 @@ def validate_source_layout(source_dir: str, kind: str) -> None:
         cmake_path = os.path.join(source_dir, CMAKE_LISTS)
         if not os.path.isfile(cmake_path):
             raise FirmwareManifestError(
-                'Firmware kind "uf2" requires "%s" in "%s" '
-                "(compile with cleep-cli pico build)"
-                % (CMAKE_LISTS, source_dir)
+                'Firmware kind "uf2" requires "%s" in "%s" ' "(compile with cleep-cli pico build)" % (CMAKE_LISTS, source_dir)
             )
         c_sources = []
         for root, dirs, files in os.walk(source_dir):
-            dirs[:] = [
-                name
-                for name in dirs
-                if name not in (BUILD_DIR, DIST_DIR, ".git")
-                and not name.startswith(".")
-            ]
+            dirs[:] = [name for name in dirs if name not in (BUILD_DIR, DIST_DIR, ".git") and not name.startswith(".")]
             for filename in files:
                 lower = filename.lower()
                 if lower.endswith(_UF2_SOURCE_EXTS):
                     c_sources.append(os.path.join(root, filename))
         if not c_sources:
             raise FirmwareManifestError(
-                'Firmware kind "uf2" requires at least one C/C++/ASM source '
-                "(.c, .cc, .cpp, .cxx, .S) under \"%s\"" % source_dir
+                'Firmware kind "uf2" requires at least one C/C++/ASM source ' '(.c, .cc, .cpp, .cxx, .S) under "%s"' % source_dir
             )
     elif kind == KIND_MICROPYTHON:
         files_dir = os.path.join(source_dir, "files")
         if not os.path.isdir(files_dir):
-            raise FirmwareManifestError(
-                'Firmware kind "micropython" requires a "files/" directory in "%s"'
-                % source_dir
-            )
+            raise FirmwareManifestError('Firmware kind "micropython" requires a "files/" directory in "%s"' % source_dir)
         py_files = []
         for root, _dirs, files in os.walk(files_dir):
             for filename in files:
                 if filename.lower().endswith(".py"):
                     py_files.append(os.path.join(root, filename))
         if not py_files:
-            raise FirmwareManifestError(
-                'Firmware kind "micropython" requires at least one .py under files/'
-            )
+            raise FirmwareManifestError('Firmware kind "micropython" requires at least one .py under files/')
 
 
 def validate_zip_contents(zip_path: str, kind: str) -> None:
@@ -570,34 +520,21 @@ def validate_zip_contents(zip_path: str, kind: str) -> None:
         with zipfile.ZipFile(zip_path, "r") as archive:
             names = [name.replace("\\", "/") for name in archive.namelist()]
     except zipfile.BadZipFile as error:
-        raise FirmwareManifestError(
-            'Invalid zip archive "%s": %s' % (zip_path, error)
-        ) from error
+        raise FirmwareManifestError('Invalid zip archive "%s": %s' % (zip_path, error)) from error
 
     for name in names:
         if name.startswith("/") or name.startswith("../") or "/../" in name:
             raise FirmwareManifestError('Unsafe path in firmware zip: "%s"' % name)
 
     has_uf2 = PAYLOAD_UF2 in names
-    py_files = [
-        name
-        for name in names
-        if name.startswith(FILES_DIR)
-        and not name.endswith("/")
-        and name.lower().endswith(".py")
-    ]
+    py_files = [name for name in names if name.startswith(FILES_DIR) and not name.endswith("/") and name.lower().endswith(".py")]
 
     if kind == KIND_UF2:
         if not has_uf2:
-            raise FirmwareManifestError(
-                'Firmware kind "uf2" requires "%s" at zip root' % PAYLOAD_UF2
-            )
+            raise FirmwareManifestError('Firmware kind "uf2" requires "%s" at zip root' % PAYLOAD_UF2)
     elif kind == KIND_MICROPYTHON:
         if not py_files:
-            raise FirmwareManifestError(
-                'Firmware kind "micropython" requires at least one .py under "%s"'
-                % FILES_DIR
-            )
+            raise FirmwareManifestError('Firmware kind "micropython" requires at least one .py under "%s"' % FILES_DIR)
 
 
 def validate_firmware_pair(zip_path: str, manifest_path: str | None = None) -> dict[str, Any]:
@@ -615,14 +552,12 @@ def validate_firmware_pair(zip_path: str, manifest_path: str | None = None) -> d
     expected_zip = zip_path_for_manifest(manifest_path)
     if os.path.abspath(zip_path) != os.path.abspath(expected_zip):
         raise FirmwareManifestError(
-            'Zip/manifest basename mismatch ("%s" vs "%s")'
-            % (os.path.basename(zip_path), os.path.basename(manifest_path))
+            'Zip/manifest basename mismatch ("%s" vs "%s")' % (os.path.basename(zip_path), os.path.basename(manifest_path))
         )
 
     if manifest["id"] + ZIP_EXT != os.path.basename(zip_path):
         raise FirmwareManifestError(
-            'Zip filename "%s" must match manifest id ("%s%s")'
-            % (os.path.basename(zip_path), manifest["id"], ZIP_EXT)
+            'Zip filename "%s" must match manifest id ("%s%s")' % (os.path.basename(zip_path), manifest["id"], ZIP_EXT)
         )
 
     actual_hash = compute_zip_hash(zip_path)
@@ -655,17 +590,11 @@ def scan_firmware_sources(firmwares_dir: str) -> list[dict[str, Any]]:
                 continue
             if entry in (".gitkeep", DIST_DIR, BUILD_DIR):
                 continue
-            raise FirmwareManifestError(
-                'Unexpected file in firmwares/: "%s" (use one folder per firmware)'
-                % entry
-            )
+            raise FirmwareManifestError('Unexpected file in firmwares/: "%s" (use one folder per firmware)' % entry)
         if entry.startswith(".") or entry in (DIST_DIR, BUILD_DIR):
             continue
         if not _SLUG_RE.match(entry):
-            raise FirmwareManifestError(
-                'Invalid firmware folder name "%s" (use lowercase [a-z][a-z0-9_]*)'
-                % entry
-            )
+            raise FirmwareManifestError('Invalid firmware folder name "%s" (use lowercase [a-z][a-z0-9_]*)' % entry)
 
         manifest_path = os.path.join(source_dir, AUTHOR_MANIFEST_NAME)
         data = load_author_manifest(manifest_path)
@@ -704,22 +633,17 @@ def scan_firmwares_dir(firmwares_dir: str) -> list[dict[str, Any]]:
         elif filename == ".gitkeep":
             continue
         else:
-            raise FirmwareManifestError(
-                'Unexpected file in firmwares/: "%s" (only .zip/.manifest or source folders)'
-                % filename
-            )
+            raise FirmwareManifestError('Unexpected file in firmwares/: "%s" (only .zip/.manifest or source folders)' % filename)
 
     orphans_zip = sorted(zips - manifests)
     orphans_manifest = sorted(manifests - zips)
     if orphans_zip:
         raise FirmwareManifestError(
-            "Firmware zip without sidecar manifest: %s"
-            % ", ".join("%s%s" % (name, ZIP_EXT) for name in orphans_zip)
+            "Firmware zip without sidecar manifest: %s" % ", ".join("%s%s" % (name, ZIP_EXT) for name in orphans_zip)
         )
     if orphans_manifest:
         raise FirmwareManifestError(
-            "Firmware manifest without zip: %s"
-            % ", ".join("%s%s" % (name, MANIFEST_EXT) for name in orphans_manifest)
+            "Firmware manifest without zip: %s" % ", ".join("%s%s" % (name, MANIFEST_EXT) for name in orphans_manifest)
         )
 
     results = []
@@ -744,10 +668,7 @@ def _zip_source_dir(source_dir: str, kind: str, zip_path: str) -> None:
         if kind == KIND_UF2:
             built_uf2 = payload_uf2_path(source_dir)
             if not os.path.isfile(built_uf2):
-                raise FirmwareManifestError(
-                    'Missing built UF2 "%s" — run cleep-cli pico build first'
-                    % built_uf2
-                )
+                raise FirmwareManifestError('Missing built UF2 "%s" — run cleep-cli pico build first' % built_uf2)
             archive.write(built_uf2, PAYLOAD_UF2)
             return
 
@@ -787,9 +708,7 @@ def build_firmware_package(
     if author["kind"] == KIND_UF2:
         status = evaluate_uf2_build_status(source_dir, author)
         if status["status"] != UF2_STATUS_FRESH:
-            raise FirmwareManifestError(
-                'Firmware "%s": %s' % (slug, status["message"])
-            )
+            raise FirmwareManifestError('Firmware "%s": %s' % (slug, status["message"]))
 
     firmware_id = firmware_id_for(slug, author["version"])
     os.makedirs(output_dir, exist_ok=True)

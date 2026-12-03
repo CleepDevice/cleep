@@ -28,13 +28,11 @@ class ConfigTxtFunctionalTests(unittest.TestCase):
         TestLib.require_path_or_skip(
             self,
             path or stub or ConfigTxt.CONF,
-            "%s not present (Pi boot layout; mount host /boot or /boot/firmware in CI)"
-            % (path or stub or ConfigTxt.CONF),
+            "%s not present (Pi boot layout; mount host /boot or /boot/firmware in CI)" % (path or stub or ConfigTxt.CONF),
         )
         if path is None:
             self.skipTest(
-                "config.txt present but empty of boot params "
-                "(empty stub — prefer mounting host /boot/firmware in CI)"
+                "config.txt present but empty of boot params " "(empty stub — prefer mounting host /boot/firmware in CI)"
             )
 
         class _BootConfig(ConfigTxt):

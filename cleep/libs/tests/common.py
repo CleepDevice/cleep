@@ -1,6 +1,7 @@
+import logging
 import os
 import re
-import logging
+
 import cleep.libs.internals.tools as tools
 
 tools.install_trace_logging_level()

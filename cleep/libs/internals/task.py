@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
 import logging
-from threading import Thread, Event
+import os
+from threading import Event, Thread
 from time import perf_counter
+
 from gevent import sleep
 
 __all__ = ["Task", "CountTask", "CancelableTimer"]
@@ -15,6 +16,7 @@ class CancelableTimer(Thread):
     Really cancelable timer versus native Timer that can be canceled only when task is
     running (and not when it is pending)
     """
+
     def __init__(self, interval, task, task_args=None, task_kwargs=None):
         """
         Create new cancelable timer. Task internal usage only because task parameters are not supported
@@ -34,7 +36,7 @@ class CancelableTimer(Thread):
     def run(self):
         while self._interval > 0 and not self.__event.is_set():
             timeout = self._interval if self._interval <= 1 else 1
-            self.logger.trace('Task tick: interval=%s timeout=%s', self._interval, timeout)
+            self.logger.trace("Task tick: interval=%s timeout=%s", self._interval, timeout)
             self.__event.wait(timeout)
             self._interval -= 1
 
@@ -78,9 +80,9 @@ class Task:
         """
         self._task = task
         try:
-            caller_class_name = f'.{type(self._task.__self__).__name__}'
+            caller_class_name = f".{type(self._task.__self__).__name__}"
         except:
-            caller_class_name = ''
+            caller_class_name = ""
         function_name = getattr(self._task, "__name__", "unamed")
         self._task_name = f"task{caller_class_name}.{function_name}"
         self.logger = logger
@@ -145,9 +147,7 @@ class Task:
             return
 
         if self._run_count is None:
-            while (
-                not self.__timer or not self.__timer.is_alive()
-            ):  # pragma: no cover - sync
+            while not self.__timer or not self.__timer.is_alive():  # pragma: no cover - sync
                 sleep(0.1)
             self.__timer.join()
         else:
@@ -197,7 +197,6 @@ class Task:
         return bool(self.__timer and self.__timer.is_alive())
 
 
-
 class CountTask(Task):
     """
     Run task X times
@@ -227,7 +226,5 @@ class CountTask(Task):
             task_kwargs (dict): dict of task parameters
             end_callback (function): call this function as soon as task is terminated
         """
-        Task.__init__(
-            self, interval, task, logger, app_stop_event, task_args, task_kwargs, end_callback
-        )
+        Task.__init__(self, interval, task, logger, app_stop_event, task_args, task_kwargs, end_callback)
         self._run_count = count

@@ -7,8 +7,9 @@ try:
     from cleep.libs.internals.console import AdvancedConsole
 except:  # pragma no cover
     from console import AdvancedConsole
-import time
+
 import os
+import time
 
 
 class Iw(AdvancedConsole):
@@ -45,10 +46,7 @@ class Iw(AdvancedConsole):
         Refresh all data
         """
         # check if refresh is needed
-        if (
-            self.timestamp is not None
-            and time.time() - self.timestamp <= self.CACHE_DURATION
-        ):  # pragma no cover
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:  # pragma no cover
             self.logger.trace("Use cached data")
             return
 

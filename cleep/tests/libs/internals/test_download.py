@@ -1,20 +1,22 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.tests.lib import TestLib
-import os
-import time
-from cleep.libs.internals.download import Download
-import unittest
-import logging
-from unittest.mock import Mock
-import shutil
-import io
 import base64
-import responses
-from cleep.libs.tests.common import get_log_level
-from cleep.libs.internals.taskfactory import TaskFactory
+import io
+import logging
+import os
+import shutil
+import time
+import unittest
 from threading import Event
+from unittest.mock import Mock
+
+import responses
+
+from cleep.libs.internals.download import Download
+from cleep.libs.internals.taskfactory import TaskFactory
+from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -34,11 +36,11 @@ class DownloadTests(unittest.TestCase):
         TestLib()
         logging.basicConfig(
             level=LOG_LEVEL,
-            format=u"%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
+            format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
         )
 
         self.fs = Mock()
-        self.task_factory = TaskFactory({ "app_stop_event": Event() })
+        self.task_factory = TaskFactory({"app_stop_event": Event()})
 
         self.async_status = None
         self.async_filepath = None
@@ -141,15 +143,13 @@ class DownloadTests(unittest.TestCase):
         try:
             FILENAME = "test.txt"
             with io.open(FILENAME, "w") as fd:
-                fd.write(u"test file")
+                fd.write("test file")
             fd = io.open(FILENAME, "rb")
             self.fs.open = Mock(return_value=fd)
 
             md5sum = "f20d9f2072bbeb6691c0f9c5099b01f3"
             sha1sum = "8f93542443e98f41fe98e97d6d2a147193b1b005"
-            sha256sum = (
-                "9a30a503b2862c51c3c5acd7fbce2f1f784cf4658ccf8e87d5023a90c21c0714"
-            )
+            sha256sum = "9a30a503b2862c51c3c5acd7fbce2f1f784cf4658ccf8e87d5023a90c21c0714"
 
             self.assertEqual(self.d.generate_md5(FILENAME), md5sum)
             fd.seek(0)
@@ -200,10 +200,7 @@ class DownloadTests(unittest.TestCase):
         self.end_callback_call += 1
 
     def _status_callback(self, status, filesize, percent):
-        logging.debug(
-            "Status callback: status=%s filesize=%s percent=%s"
-            % (status, filesize, percent)
-        )
+        logging.debug("Status callback: status=%s filesize=%s percent=%s" % (status, filesize, percent))
         self.async_status = status
         self.async_filesize = filesize
         self.async_percent = percent
@@ -227,15 +224,13 @@ class DownloadTests(unittest.TestCase):
             status_callback=self._status_callback,
         )
         time.sleep(1)
-        
+
         self.assertGreaterEqual(self.status_callback_call, 2)
         self.assertEqual(self.end_callback_call, 1)
         self.assertEqual(self.async_status, self.d.STATUS_DONE)
         self.assertEqual(self.async_percent, 100)
         self.assertEqual(self.async_filesize, len(response.encode("utf8")))
-        self.assertEqual(
-            self.async_filepath.find(self.d.CACHED_FILE_PREFIX), -1
-        )  # file shouldn't be cached by default
+        self.assertEqual(self.async_filepath.find(self.d.CACHED_FILE_PREFIX), -1)  # file shouldn't be cached by default
 
     @responses.activate
     def test_download_file_async_with_cached_filename(self):
@@ -422,7 +417,7 @@ class DownloadTestsNoCleepFilesystem(unittest.TestCase):
         TestLib()
         logging.basicConfig(
             level=LOG_LEVEL,
-            format=u"%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
+            format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
         )
         self.os_remove_original = os.remove
         self.os_rename_original = os.rename
@@ -435,7 +430,7 @@ class DownloadTestsNoCleepFilesystem(unittest.TestCase):
         self.end_callback_call = 0
         self.status_callback_call = 0
 
-        self.task_factory = TaskFactory({ "app_stop_event": Event() })
+        self.task_factory = TaskFactory({"app_stop_event": Event()})
 
     def tearDown(self):
         os.remove = self.os_remove_original
@@ -503,10 +498,7 @@ class DownloadTestsNoCleepFilesystem(unittest.TestCase):
         self.end_callback_call += 1
 
     def _status_callback(self, status, filesize, percent):
-        logging.debug(
-            "Status callback: status=%s filesize=%s percent=%s"
-            % (status, filesize, percent)
-        )
+        logging.debug("Status callback: status=%s filesize=%s percent=%s" % (status, filesize, percent))
         self.async_status = status
         self.async_filesize = filesize
         self.async_percent = percent
@@ -515,9 +507,7 @@ class DownloadTestsNoCleepFilesystem(unittest.TestCase):
     @responses.activate
     def test_download_file_async_rename_exception(self):
         self._init_download(rename_side_effect=Exception("Test exception"))
-        create_files_tree(
-            self.d.DOWNLOAD_FILE_PREFIX, self.d.CACHED_FILE_PREFIX, with_files=False
-        )
+        create_files_tree(self.d.DOWNLOAD_FILE_PREFIX, self.d.CACHED_FILE_PREFIX, with_files=False)
         self.d.download_file_async(
             "https://www.google.com",
             self._end_callback,
@@ -531,11 +521,11 @@ class DownloadTestsFileDownloadCancel(unittest.TestCase):
     def setUp(self):
         logging.basicConfig(
             level=LOG_LEVEL,
-            format=u"%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
+            format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
         )
         TestLib()
         self.fs = Mock()
-        self.task_factory = TaskFactory({ "app_stop_event": Event() })
+        self.task_factory = TaskFactory({"app_stop_event": Event()})
         self.async_status = None
         self.async_filepath = None
 

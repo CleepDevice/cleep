@@ -1,11 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.internals.console import Console
-from datetime import datetime, timezone
-from dateutil.parser import parse as du_parse
-import logging
 import json
+import logging
+from datetime import datetime, timezone
+
+from dateutil.parser import parse as du_parse
+
+from cleep.libs.internals.console import Console
+
 
 class Systemctl(Console):
     """
@@ -20,16 +23,7 @@ class Systemctl(Console):
         "CEST": 7200,
     }
 
-    PRIORITIES = [
-        "emergency",
-        "alert",
-        "critical",
-        "error",
-        "warn",
-        "notice",
-        "info",
-        "debug"
-    ]
+    PRIORITIES = ["emergency", "alert", "critical", "error", "warn", "notice", "info", "debug"]
 
     def __init__(self):
         """
@@ -150,13 +144,11 @@ class Systemctl(Console):
 
         output = []
         try:
-            lines = json.loads("["+','.join(stdout)+"]")
+            lines = json.loads("[" + ",".join(stdout) + "]")
             for line in lines:
                 timestamp = self.__parse_integer(line.get("__REALTIME_TIMESTAMP", "0"))
                 # UTC naive: portable across CI host TZ vs device TZ
-                dt = datetime.fromtimestamp(timestamp // 1000000, tz=timezone.utc).replace(
-                    tzinfo=None
-                )
+                dt = datetime.fromtimestamp(timestamp // 1000000, tz=timezone.utc).replace(tzinfo=None)
                 priority = self.__parse_integer(line.get("PRIORITY"))
                 output.append((dt, Systemctl.PRIORITIES[priority], line.get("MESSAGE")))
             return output
@@ -179,7 +171,7 @@ class Systemctl(Console):
 
         """
         cmd = [Systemctl.CMD_SYSTEMCTL, command, service_name]
-        self.logger.trace('Cmd: %s' % cmd)
+        self.logger.trace("Cmd: %s" % cmd)
         resp = self.command(cmd)
         self.logger.trace('Cmd "%s" resp: %s' % (cmd, resp))
 
@@ -203,13 +195,24 @@ class Systemctl(Console):
                 ( returncode (int), stdout (list) )
 
         """
-        cmd = [Systemctl.CMD_JOURNALCTL, "-u", service_name, "--no-pager", "--since", f"{minutes} minutes ago", "-r", "--quiet", "-o", "json"]
+        cmd = [
+            Systemctl.CMD_JOURNALCTL,
+            "-u",
+            service_name,
+            "--no-pager",
+            "--since",
+            f"{minutes} minutes ago",
+            "-r",
+            "--quiet",
+            "-o",
+            "json",
+        ]
         if lines:
             cmd.extend(["-n", str(lines)])
         if priority:
             cmd.extend(["-p", str(priority)])
 
-        self.logger.trace('Cmd: %s' % cmd)
+        self.logger.trace("Cmd: %s" % cmd)
         resp = self.command(cmd)
         self.logger.trace('Cmd "%s" resp: %s' % (cmd, resp))
 

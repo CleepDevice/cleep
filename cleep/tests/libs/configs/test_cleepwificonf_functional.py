@@ -25,10 +25,7 @@ class CleepWifiConfFunctionalTests(unittest.TestCase):
 
     def test_parse_when_present(self):
         if not self.conf.exists():
-            self.skipTest(
-                "%s not present (optional first-boot wifi provisioning file)"
-                % CleepWifiConf.CONF
-            )
+            self.skipTest("%s not present (optional first-boot wifi provisioning file)" % CleepWifiConf.CONF)
         configuration = self.conf.get_configuration()
         logging.info("cleepwifi.conf=%s", configuration)
         self.assertIsInstance(configuration, dict)

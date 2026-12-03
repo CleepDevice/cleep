@@ -2,9 +2,10 @@
 # -*- coding: utf-8 -*-
 
 import calendar
-import math
 import datetime
 import logging
+import math
+
 from dateutil import tz
 
 
@@ -55,9 +56,7 @@ class Sun:
         date = datetime.date.today() if date is None else date
         sunrise = self._calc_sun_time(date, True)
         if sunrise is None:
-            raise Exception(
-                "The sun never rises on this location (on the specified date)"
-            )
+            raise Exception("The sun never rises on this location (on the specified date)")
         return sunrise
 
     def get_local_sunrise_time(self, date=None):
@@ -76,9 +75,7 @@ class Sun:
         date = datetime.date.today() if date is None else date
         sunrise = self._calc_sun_time(date, True)
         if sunrise is None:
-            raise Exception(
-                "The sun never rises on this location (on the specified date)"
-            )
+            raise Exception("The sun never rises on this location (on the specified date)")
         return sunrise
 
     def sunrise(self):
@@ -107,9 +104,7 @@ class Sun:
         date = datetime.date.today() if date is None else date
         sunset = self._calc_sun_time(date, False)
         if sunset is None:
-            raise Exception(
-                "The sun never sets on this location (on the specified date)"
-            )
+            raise Exception("The sun never sets on this location (on the specified date)")
         return sunset
 
     def get_local_sunset_time(self, date=None):
@@ -128,9 +123,7 @@ class Sun:
         date = datetime.date.today() if date is None else date
         sunset = self._calc_sun_time(date, False)
         if sunset is None:
-            raise Exception(
-                "The sun never sets on this location (on the specified date)"
-            )
+            raise Exception("The sun never sets on this location (on the specified date)")
         return sunset
 
     def sunset(self):
@@ -182,30 +175,17 @@ class Sun:
         mean = (0.9856 * time) - 3.289
 
         # 4. calculate the Sun's true longitude
-        longitude = (
-            mean
-            + (1.916 * math.sin(to_rad * mean))
-            + (0.020 * math.sin(to_rad * 2 * mean))
-            + 282.634
-        )
-        longitude = self._force_range(
-            longitude, 360
-        )  # NOTE: longitude adjusted into the range [0,360)
+        longitude = mean + (1.916 * math.sin(to_rad * mean)) + (0.020 * math.sin(to_rad * 2 * mean)) + 282.634
+        longitude = self._force_range(longitude, 360)  # NOTE: longitude adjusted into the range [0,360)
 
         # 5a. calculate the Sun's right ascension
-        right_ascension = (1 / to_rad) * math.atan(
-            0.91764 * math.tan(to_rad * longitude)
-        )
-        right_ascension = self._force_range(
-            right_ascension, 360
-        )  # NOTE: RA adjusted into the range [0,360)
+        right_ascension = (1 / to_rad) * math.atan(0.91764 * math.tan(to_rad * longitude))
+        right_ascension = self._force_range(right_ascension, 360)  # NOTE: RA adjusted into the range [0,360)
 
         # 5b. right ascension value needs to be in the same quadrant as longitude
         longitude_quadrant = (math.floor(longitude / 90)) * 90
         right_ascension_quadrant = (math.floor(right_ascension / 90)) * 90
-        right_ascension = right_ascension + (
-            longitude_quadrant - right_ascension_quadrant
-        )
+        right_ascension = right_ascension + (longitude_quadrant - right_ascension_quadrant)
 
         # 5c. right ascension value needs to be converted into hours
         right_ascension = right_ascension / 15
@@ -215,9 +195,9 @@ class Sun:
         cos_dec = math.cos(math.asin(sin_dec))
 
         # 7a. calculate the Sun's local hour angle
-        cos_h = (
-            math.cos(to_rad * zenith) - (sin_dec * math.sin(to_rad * self.latitude))
-        ) / (cos_dec * math.cos(to_rad * self.latitude))
+        cos_h = (math.cos(to_rad * zenith) - (sin_dec * math.sin(to_rad * self.latitude))) / (
+            cos_dec * math.cos(to_rad * self.latitude)
+        )
 
         if cos_h > 1:
             return None  # The sun never rises on this location (on the specified date)
@@ -236,9 +216,7 @@ class Sun:
 
         # 9. adjust back to UTC
         universal_time = mean_time - lng_hour
-        universal_time = self._force_range(
-            universal_time, 24
-        )  # UTC time in decimal format (e.g. 23.23)
+        universal_time = self._force_range(universal_time, 24)  # UTC time in decimal format (e.g. 23.23)
 
         # 10. Return
         hour = self._force_range(int(universal_time), 24)
@@ -260,9 +238,7 @@ class Sun:
                     month = 1
                     year += 1
 
-        return datetime.datetime(
-            year, month, day, int(hour), int(minute), tzinfo=tz.tzutc()
-        )
+        return datetime.datetime(year, month, day, int(hour), int(minute), tzinfo=tz.tzutc())
 
     @staticmethod
     def _force_range(value, maximum):

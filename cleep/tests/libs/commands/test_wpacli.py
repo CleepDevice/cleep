@@ -45,9 +45,7 @@ def _res(stdout, returncode=0, error=False, killed=False):
 class WpacliTests(unittest.TestCase):
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
         self.w = Wpacli()
 
     def tearDown(self):
@@ -168,9 +166,7 @@ class WpacliTests(unittest.TestCase):
         self.assertEqual(networks["Wpa2Net"]["encryption"], WpaSupplicantConf.ENCRYPTION_TYPE_WPA2)
         self.assertEqual(networks["WpaNet"]["encryption"], WpaSupplicantConf.ENCRYPTION_TYPE_WPA)
         self.assertEqual(networks["WepNet"]["encryption"], WpaSupplicantConf.ENCRYPTION_TYPE_WEP)
-        self.assertEqual(
-            networks["OpenNet"]["encryption"], WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED
-        )
+        self.assertEqual(networks["OpenNet"]["encryption"], WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED)
 
     # ------------------------------------------------------ configured networks
 
@@ -220,9 +216,7 @@ class WpacliTests(unittest.TestCase):
         self.assertIn("/sbin/wpa_cli save_config", called)
 
     def test_enable_network_failed(self):
-        self._mock_commands(
-            {"list_networks": _res(LIST_NETWORKS_STATUS), "enable_network": _res(FAIL)}
-        )
+        self._mock_commands({"list_networks": _res(LIST_NETWORKS_STATUS), "enable_network": _res(FAIL)})
 
         self.assertFalse(self.w.enable_network("MyWifi"))
         self.assertNotIn("/sbin/wpa_cli save_config", self._commands_called())
@@ -253,9 +247,7 @@ class WpacliTests(unittest.TestCase):
         self.assertIn("/sbin/wpa_cli save_config", called)
 
     def test_disable_network_failed(self):
-        self._mock_commands(
-            {"list_networks": _res(LIST_NETWORKS_STATUS), "disable_network": _res(FAIL)}
-        )
+        self._mock_commands({"list_networks": _res(LIST_NETWORKS_STATUS), "disable_network": _res(FAIL)})
 
         self.assertFalse(self.w.disable_network("MyWifi"))
         self.assertNotIn("/sbin/wpa_cli save_config", self._commands_called())
@@ -277,9 +269,7 @@ class WpacliTests(unittest.TestCase):
         self.assertIn("/sbin/wpa_cli save_config", called)
 
     def test_remove_network_failed(self):
-        self._mock_commands(
-            {"list_networks": _res(LIST_NETWORKS_STATUS), "remove_network": _res(FAIL)}
-        )
+        self._mock_commands({"list_networks": _res(LIST_NETWORKS_STATUS), "remove_network": _res(FAIL)})
 
         self.assertFalse(self.w.remove_network("MyWifi"))
         self.assertNotIn("/sbin/wpa_cli save_config", self._commands_called())
@@ -299,9 +289,7 @@ class WpacliTests(unittest.TestCase):
         self.assertIn("/sbin/wpa_cli save_config", called)
 
     def test_select_network_failed(self):
-        self._mock_commands(
-            {"list_networks": _res(LIST_NETWORKS_STATUS), "select_network": _res(FAIL)}
-        )
+        self._mock_commands({"list_networks": _res(LIST_NETWORKS_STATUS), "select_network": _res(FAIL)})
 
         self.assertFalse(self.w.select_network("MyWifi"))
         self.assertNotIn("/sbin/wpa_cli save_config", self._commands_called())
@@ -373,9 +361,7 @@ class WpacliTests(unittest.TestCase):
             }
         )
 
-        self.assertTrue(
-            self.w.add_network("NewWifi", WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED, "")
-        )
+        self.assertTrue(self.w.add_network("NewWifi", WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED, ""))
 
         called = self._commands_called()
         self.assertIn("/sbin/wpa_cli set_network 3 key_mgmt NONE", called)
@@ -497,18 +483,14 @@ class WpacliTests(unittest.TestCase):
 
         status = self.w.get_status("wlan0")
 
-        self.assertEqual(
-            status, {"network": None, "state": Wpacli.STATE_UNKNOWN, "ipaddress": None}
-        )
+        self.assertEqual(status, {"network": None, "state": Wpacli.STATE_UNKNOWN, "ipaddress": None})
 
     def test_get_status_command_failed(self):
         self.w.command = Mock(return_value=_res([], returncode=1))
 
         status = self.w.get_status("wlan0")
 
-        self.assertEqual(
-            status, {"network": None, "state": Wpacli.STATE_UNKNOWN, "ipaddress": None}
-        )
+        self.assertEqual(status, {"network": None, "state": Wpacli.STATE_UNKNOWN, "ipaddress": None})
 
     # --------------------------------------------------------------- __command
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.internals.console import Console
 import logging
 import os
 import traceback
-from subprocess import Popen, PIPE
+from subprocess import PIPE, Popen
+
+from cleep.libs.internals.console import Console
 
 
 class ReadWriteContext:
@@ -70,10 +71,7 @@ class ReadWrite:
         Return opened files for writing for current program
         """
         cmd = '/usr/bin/lsof -p %s | grep -e "[[:digit:]]\+w"' % os.getpid()
-        return [
-            line.decode("utf-8").replace("\n", "")
-            for line in Popen(cmd, shell=True, stdout=PIPE).stdout.readlines()
-        ]
+        return [line.decode("utf-8").replace("\n", "") for line in Popen(cmd, shell=True, stdout=PIPE).stdout.readlines()]
 
     def is_path_on_root(self, path):
         """
@@ -86,11 +84,7 @@ class ReadWrite:
             bool: True if path on root partition
         """
         path = os.path.abspath(os.path.expanduser(path))
-        return (
-            path
-            and path.find(self.PARTITION_BOOT) == -1
-            and path.startswith(self.PARTITION_ROOT)
-        )
+        return path and path.find(self.PARTITION_BOOT) == -1 and path.startswith(self.PARTITION_ROOT)
 
     def __refresh(self, partition):
         """
@@ -100,9 +94,7 @@ class ReadWrite:
             partition (string): partition to work on
         """
         partition_mod = partition.replace("/", "\/")
-        command = (
-            r'/bin/mount | sed -n -e "s/^.* on %s .*(\(r[w|o]\).*/\1/p"' % partition_mod
-        )
+        command = r'/bin/mount | sed -n -e "s/^.* on %s .*(\(r[w|o]\).*/\1/p"' % partition_mod
         res = self.console.command(command)
         # self.logger.debug('Command "%s" result: %s' % (command, res))
 
@@ -122,9 +114,7 @@ class ReadWrite:
             self.logger.trace('Partition "%s" is in READ mode' % partition)
         else:
             self.status[partition] = self.STATUS_UNKNOWN
-            self.logger.error(
-                'Unable to get partition "%s" status: %s' % (partition, res["stdout"])
-            )
+            self.logger.error('Unable to get partition "%s" status: %s' % (partition, res["stdout"]))
 
     def __is_cleep_iso(self):
         """
@@ -184,9 +174,7 @@ class ReadWrite:
             return False
 
         # execute command
-        res = self.console.command(
-            "/bin/mount -o remount,rw %s" % partition, timeout=10.0
-        )
+        res = self.console.command("/bin/mount -o remount,rw %s" % partition, timeout=10.0)
         self.logger.trace("Res: %s" % res)
 
         # check errors
@@ -198,10 +186,7 @@ class ReadWrite:
             self.logger.error("%s" % "".join(lines))
 
             # dump opened files to log
-            self.logger.error(
-                "Opened files in RW by PID[%s]: %s"
-                % (os.getpid(), "".join(self.__get_opened_files_for_writing()))
-            )
+            self.logger.error("Opened files in RW by PID[%s]: %s" % (os.getpid(), "".join(self.__get_opened_files_for_writing())))
 
             # and send crash report
             if self.crash_report:
@@ -237,9 +222,7 @@ class ReadWrite:
             return False
 
         # execute command
-        res = self.console.command(
-            "/bin/mount -o remount,ro %s" % partition, timeout=10.0
-        )
+        res = self.console.command("/bin/mount -o remount,ro %s" % partition, timeout=10.0)
 
         # check errors
         if res["error"] or res["killed"]:
@@ -251,17 +234,10 @@ class ReadWrite:
 
             # dump opened files to log
             opened_files = self.__get_opened_files_for_writing()
-            self.logger.error(
-                "Opened files in RW by PID[%s]: %s"
-                % (os.getpid(), "".join(opened_files))
-            )
+            self.logger.error("Opened files in RW by PID[%s]: %s" % (os.getpid(), "".join(opened_files)))
 
             # do not crash report if filesystem is busy
-            if (
-                self.crash_report
-                and (res["stderr"][0] if len(res["stderr"]) == 1 else "").find("busy")
-                == -1
-            ):
+            if self.crash_report and (res["stderr"][0] if len(res["stderr"]) == 1 else "").find("busy") == -1:
                 self.crash_report.manual_report(
                     "Error when turning off writing mode",
                     {

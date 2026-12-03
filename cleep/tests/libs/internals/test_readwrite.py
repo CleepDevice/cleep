@@ -1,16 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-
-from cleep.libs.internals.readwrite import ReadWrite, Console, ReadWriteContext
-from cleep.libs.tests.lib import TestLib
-from cleep.libs.tests.common import AnyArg
-import unittest
 import logging
-from unittest.mock import Mock, patch
+import os
 import tempfile
-from cleep.libs.tests.common import get_log_level
+import unittest
+from unittest.mock import Mock, patch
+
+from cleep.libs.internals.readwrite import Console, ReadWrite, ReadWriteContext
+from cleep.libs.tests.common import AnyArg, get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -33,9 +32,7 @@ class ReadWriteTests(unittest.TestCase):
     def tearDown(self):
         pass
 
-    def _get_console_command_return_value(
-        self, error=False, killed=False, returncode=0, stdout=[], stderr=[]
-    ):
+    def _get_console_command_return_value(self, error=False, killed=False, returncode=0, stdout=[], stderr=[]):
         return {
             "error": error,
             "killed": killed,

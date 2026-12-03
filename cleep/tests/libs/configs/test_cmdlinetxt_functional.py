@@ -28,13 +28,11 @@ class CmdlineTxtFunctionalTests(unittest.TestCase):
         TestLib.require_path_or_skip(
             self,
             path or stub or CmdlineTxt.CONF,
-            "%s not present (Pi boot layout; mount host /boot or /boot/firmware in CI)"
-            % (path or stub or CmdlineTxt.CONF),
+            "%s not present (Pi boot layout; mount host /boot or /boot/firmware in CI)" % (path or stub or CmdlineTxt.CONF),
         )
         if path is None:
             self.skipTest(
-                "cmdline.txt present but missing boot tokens "
-                "(empty stub — prefer mounting host /boot/firmware in CI)"
+                "cmdline.txt present but missing boot tokens " "(empty stub — prefer mounting host /boot/firmware in CI)"
             )
 
         class _BootCmdline(CmdlineTxt):

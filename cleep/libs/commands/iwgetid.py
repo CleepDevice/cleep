@@ -1,9 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-    
+
 import logging
 import time
+
 from cleep.libs.internals.console import AdvancedConsole, Console
+
 
 class Iwgetid(AdvancedConsole):
     """
@@ -18,43 +20,41 @@ class Iwgetid(AdvancedConsole):
         """
         AdvancedConsole.__init__(self)
 
-        #members
-        self._command = u'/sbin/iwgetid'
+        # members
+        self._command = "/sbin/iwgetid"
         self.timestamp = None
         self.logger = logging.getLogger(self.__class__.__name__)
-        #self.logger.setLevel(logging.DEBUG)
+        # self.logger.setLevel(logging.DEBUG)
         self.connections = {}
 
     def __refresh(self):
         """
         Refresh all data
         """
-        #check if refresh is needed
-        if self.timestamp is not None and time.time()-self.timestamp<=self.CACHE_DURATION: # pragma no cover
-            self.logger.debug('Don\'t refresh')
+        # check if refresh is needed
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:  # pragma no cover
+            self.logger.debug("Don't refresh")
             return
 
-        results = self.find(u'%s' % self._command, r'^(.*?)\s+ESSID:\"(.*)\"$')
+        results = self.find("%s" % self._command, r"^(.*?)\s+ESSID:\"(.*)\"$")
         self.logger.debug(results)
 
         entries = {}
         for _, groups in results:
-            #filter None values
+            # filter None values
             groups = list(filter(None, groups))
 
-            #get useful values
+            # get useful values
             interface = groups[0]
             network = groups[1]
-            self.logger.debug('interface=%s network=%s' % (interface, network))
+            self.logger.debug("interface=%s network=%s" % (interface, network))
 
-            entries[interface] = {
-                u'network': network
-            }
+            entries[interface] = {"network": network}
 
-        #save data
+        # save data
         self.connections = entries
 
-        #update timestamp
+        # update timestamp
         self.timestamp = time.time()
 
     def get_connections(self):
@@ -75,4 +75,3 @@ class Iwgetid(AdvancedConsole):
         self.__refresh()
 
         return self.connections
-

@@ -26,10 +26,7 @@ class CleepAudioFunctionalTests(unittest.TestCase):
 
     def test_blacklist_query_when_present(self):
         if not os.path.exists(CleepAudio.CONF):
-            self.skipTest(
-                "%s not present (optional until audio modules are managed)"
-                % CleepAudio.CONF
-            )
+            self.skipTest("%s not present (optional until audio modules are managed)" % CleepAudio.CONF)
         blacklisted = self.conf.is_module_blacklisted("snd-usb-audio")
         logging.info("snd-usb-audio blacklisted=%s", blacklisted)
         self.assertIsInstance(blacklisted, bool)

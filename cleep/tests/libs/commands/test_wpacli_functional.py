@@ -2,16 +2,17 @@
 # -*- coding: utf-8 -*-
 """Functional tests: Wpacli ↔ /sbin/wpa_cli (real binary)."""
 
-import unittest
 import logging
+import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.wpacli import Wpacli
 from cleep.libs.tests.functional_helpers import (
-    setup_functional,
     first_wifi_interface,
+    setup_functional,
 )
+from cleep.libs.tests.lib import TestLib
 
 WPACLI_NETWORK_KEYS = ("id", "ssid", "bssid", "status")
 WPACLI_STATUS_KEYS = ("network", "state", "ipaddress")

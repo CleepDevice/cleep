@@ -1,15 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import logging
 import os
-
-from cleep.libs.configs.fstab import Fstab
-from cleep.exception import MissingParameter
-from cleep.libs.tests.lib import TestLib, FileDescriptorMock
 import unittest
 from unittest.mock import Mock
-import logging
+
+from cleep.exception import MissingParameter
+from cleep.libs.configs.fstab import Fstab
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import FileDescriptorMock, TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -65,9 +65,7 @@ desktop:/data/stuff       /media/stuff       nfs     soft,rw,nfsvers=3,rsize=327
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
 
         self.fs = Mock()
         self.fs.open.return_value = FileDescriptorMock(content=self.CONTENT_STR)
@@ -75,9 +73,7 @@ desktop:/data/stuff       /media/stuff       nfs     soft,rw,nfsvers=3,rsize=327
 
         blkid = Mock()
         blkid.get_devices.return_value = self.BLKID
-        blkid.get_device_by_uuid.side_effect = lambda uuid: next(
-            (d for d in self.BLKID.values() if d["uuid"] == uuid), None
-        )
+        blkid.get_device_by_uuid.side_effect = lambda uuid: next((d for d in self.BLKID.values() if d["uuid"] == uuid), None)
         blkid.get_device_by_partuuid.side_effect = lambda partuuid: next(
             (d for d in self.BLKID.values() if d["partuuid"] == partuuid), None
         )
@@ -94,9 +90,7 @@ desktop:/data/stuff       /media/stuff       nfs     soft,rw,nfsvers=3,rsize=327
         self.assertEqual(mountpoints["/media/toserver"]["local"], False)
         self.assertIn("/mnt/partuuid", mountpoints)
         self.assertEqual(mountpoints["/mnt/partuuid"]["local"], True)
-        self.assertEqual(
-            mountpoints["/mnt/partuuid"]["device"], "/dev/mmcblk0p2"
-        )
+        self.assertEqual(mountpoints["/mnt/partuuid"]["device"], "/dev/mmcblk0p2")
 
     def test_get_all_devices(self):
         devices = self.f.get_all_devices()
@@ -188,9 +182,11 @@ desktop:/data/stuff       /media/stuff       nfs     soft,rw,nfsvers=3,rsize=327
         self.f.remove = Mock()
 
         result = self.f.delete_mountpoint("/media/store")
-        
+
         self.assertTrue(result)
-        self.f.remove.assert_called_with("192.168.1.53:/media/raid    /media/store    nfs     soft,rw,nfsvers=3,rsize=32768,wsize=32768,timeo=600,actimeo=0,intr  0   0")
+        self.f.remove.assert_called_with(
+            "192.168.1.53:/media/raid    /media/store    nfs     soft,rw,nfsvers=3,rsize=32768,wsize=32768,timeo=600,actimeo=0,intr  0   0"
+        )
 
     def test_delete_mountpoint_invalid_parameters(self):
         with self.assertRaises(MissingParameter) as cm:
@@ -203,9 +199,7 @@ desktop:/data/stuff       /media/stuff       nfs     soft,rw,nfsvers=3,rsize=327
 
     def test_reload_fstab(self):
         self.f.console = Mock()
-        self.f.console.command.return_value = {
-            "returncode": 0
-        }
+        self.f.console.command.return_value = {"returncode": 0}
         self.assertTrue(self.f.reload_fstab())
 
         self.f.console.command.return_value = {

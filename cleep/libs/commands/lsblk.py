@@ -1,14 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.internals.console import Console
+import logging
 import re
 import time
-import logging
+
+from cleep.libs.internals.console import Console
+
 
 class Lsblk(Console):
-    """
-    """
+    """ """
 
     CACHE_DURATION = 2.0
 
@@ -18,7 +19,7 @@ class Lsblk(Console):
         """
         Console.__init__(self)
 
-        #members
+        # members
         self.logger = logging.getLogger(self.__class__.__name__)
         self.timestamp = None
         self.devices = {}
@@ -51,96 +52,100 @@ class Lsblk(Console):
                 }
 
         """
-        #check if refresh is needed
-        if self.timestamp is not None and time.time()-self.timestamp<=self.CACHE_DURATION:
-            self.logger.trace('Use cached data')
+        # check if refresh is needed
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:
+            self.logger.trace("Use cached data")
             return
 
-        res = self.command(u'/bin/lsblk --list --bytes --output NAME,MAJ:MIN,TYPE,RM,SIZE,RO,MOUNTPOINT,RA,MODEL')
+        res = self.command("/bin/lsblk --list --bytes --output NAME,MAJ:MIN,TYPE,RM,SIZE,RO,MOUNTPOINT,RA,MODEL")
         devices = {}
-        if not res[u'error'] and not res[u'killed']:
+        if not res["error"] and not res["killed"]:
             self.partitions = []
 
-            #parse data
+            # parse data
             # Skip loop/rom/etc.: on newer images they appear before disks and left
             # total_size unset (UnboundLocalError). Keep disk + part only.
             current_drive = None
             total_size = 0
-            matches = re.finditer(r'^(.*?)\s+(\d+):(\d+)\s+(.*?)\s+(\d)\s+(.*?)\s+(\d)\s+(.*?)\s+(\d+)(\s|.*?)$', u'\n'.join(res[u'stdout']), re.UNICODE | re.MULTILINE)
+            matches = re.finditer(
+                r"^(.*?)\s+(\d+):(\d+)\s+(.*?)\s+(\d)\s+(.*?)\s+(\d)\s+(.*?)\s+(\d+)(\s|.*?)$",
+                "\n".join(res["stdout"]),
+                re.UNICODE | re.MULTILINE,
+            )
             for _, match in enumerate(matches):
                 groups = match.groups()
-                if len(groups)==10:
-                    #name
+                if len(groups) == 10:
+                    # name
                     name = groups[0]
-                    dev_type = (groups[3] or u'').strip().lower()
-                    if dev_type not in (u'disk', u'part'):
+                    dev_type = (groups[3] or "").strip().lower()
+                    if dev_type not in ("disk", "part"):
                         continue
 
-                    #drive properties
+                    # drive properties
                     partition = True
                     model = None
-                    if dev_type == u'disk':
+                    if dev_type == "disk":
                         current_drive = name
                         model = groups[9]
                         partition = False
                         total_size = groups[5]
                         try:
                             total_size = int(total_size)
-                        except: # pragma: no cover
+                        except:  # pragma: no cover
                             pass
                     elif current_drive is None:
                         continue
 
-                    #readonly flag
+                    # readonly flag
                     readonly = True
-                    if groups[6]=='0':
+                    if groups[6] == "0":
                         readonly = False
 
-                    #removable flag
+                    # removable flag
                     removable = True
-                    if groups[4]=='0':
+                    if groups[4] == "0":
                         removable = False
 
-                    #mountpoint
+                    # mountpoint
                     mountpoint = groups[7]
 
-                    #size and percent
+                    # size and percent
                     size = groups[5]
                     percent = None
                     try:
                         size = int(size)
-                        percent = int(float(size)/float(total_size)*100.0)
-                    except: # pragma: no cover
+                        percent = int(float(size) / float(total_size) * 100.0)
+                    except:  # pragma: no cover
                         pass
 
-                    #fill device
+                    # fill device
                     device = {
-                        u'name': name,
-                        u'major': groups[1],
-                        u'minor': groups[2],
-                        u'size': size,
-                        u'totalsize': total_size,
-                        u'percent': percent,
-                        u'readonly': readonly,
-                        u'mountpoint': mountpoint,
-                        u'partition': partition,
-                        u'removable': removable,
-                        u'drivemodel': model
+                        "name": name,
+                        "major": groups[1],
+                        "minor": groups[2],
+                        "size": size,
+                        "totalsize": total_size,
+                        "percent": percent,
+                        "readonly": readonly,
+                        "mountpoint": mountpoint,
+                        "partition": partition,
+                        "removable": removable,
+                        "drivemodel": model,
                     }
 
-                    #save device
+                    # save device
                     if current_drive not in devices:
                         devices[current_drive] = {}
                     devices[current_drive][name] = device
 
-                    #partition
+                    # partition
                     if partition:
                         self.partitions.append(name)
 
-        #save devices
+        # save devices
         self.devices = devices
 
-        #update timestamp
+        # update timestamp
         self.timestamp = time.time()
 
     def get_devices_infos(self):
@@ -166,10 +171,10 @@ class Lsblk(Console):
         drives = {}
         for drive in self.devices:
             for device in self.devices[drive]:
-                if not self.devices[drive][device]['partition']:
-                    #it's a drive
+                if not self.devices[drive][device]["partition"]:
+                    # it's a drive
                     drives[drive] = self.devices[drive][device]
-                
+
         return drives
 
     def get_partitions(self):
@@ -184,10 +189,10 @@ class Lsblk(Console):
         partitions = {}
         for drive in self.devices:
             for device in self.devices[drive]:
-                if self.devices[drive][device]['partition']:
-                    #it's a partition
+                if self.devices[drive][device]["partition"]:
+                    # it's a partition
                     partitions[device] = self.devices[drive][device]
-                
+
         return partitions
 
     def get_device_infos(self, device):

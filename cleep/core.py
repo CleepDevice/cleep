@@ -5,20 +5,21 @@
 Core implements all kind of cleep modules/apps
 """
 
+import copy
 import logging
 import os
-import copy
-import uuid
 import time
+import uuid
 from threading import Lock
 from unittest.mock import Mock
+
 from cleep.bus import BusClient
+from cleep.common import CORE_MODULES, RENDERERS, ExecutionStep, MessageResponse
 from cleep.exception import InvalidParameter, MissingParameter
-from cleep.common import ExecutionStep, CORE_MODULES, MessageResponse, RENDERERS
-from cleep.libs.internals.crashreport import CrashReport
+from cleep.libs.configs.cleepconf import CleepConf
 from cleep.libs.drivers.driver import Driver
 from cleep.libs.internals.cleepdoc import CleepDoc
-from cleep.libs.configs.cleepconf import CleepConf
+from cleep.libs.internals.crashreport import CrashReport
 
 __all__ = [
     "Cleep",
@@ -82,20 +83,13 @@ class Cleep(BusClient):
             self.__check_config(self.DEFAULT_CONFIG)
 
         # crash report
-        if (
-            getattr(self, "MODULE_SENTRY_DSN", None) is not None
-            and self.MODULE_SENTRY_DSN
-        ):
+        if getattr(self, "MODULE_SENTRY_DSN", None) is not None and self.MODULE_SENTRY_DSN:
             # create custom crash report instance for this module with specified DSN
-            self.logger.debug(
-                "Sentry DSN found in module, create dedicated crash report for this module."
-            )
+            self.logger.debug("Sentry DSN found in module, create dedicated crash report for this module.")
 
             # get libs from main crash report instance and append current module version
             infos = bootstrap["crash_report"].get_infos()
-            infos["libsversion"][self._get_module_name()] = (
-                self.MODULE_VERSION if hasattr(self, "MODULE_VERSION") else "0.0.0"
-            )
+            infos["libsversion"][self._get_module_name()] = self.MODULE_VERSION if hasattr(self, "MODULE_VERSION") else "0.0.0"
 
             self.crash_report = CrashReport(
                 self.MODULE_SENTRY_DSN,
@@ -105,19 +99,14 @@ class Cleep(BusClient):
                 disabled_by_core=bootstrap["crash_report"].is_enabled(),
             )
 
-        elif (
-            self._get_module_name() in CORE_MODULES
-            or self._get_module_name() == "inventory"
-        ):
+        elif self._get_module_name() in CORE_MODULES or self._get_module_name() == "inventory":
             # set default crash report for core module
             self.logger.debug("Default crash report used for mandatory apps")
             self.crash_report = bootstrap["crash_report"]
 
             # add core module version to libs version
             module_version = getattr(self, "MODULE_VERSION", "0.0.0")
-            self.crash_report.add_module_version(
-                self.__class__.__name__, module_version
-            )
+            self.crash_report.add_module_version(self.__class__.__name__, module_version)
 
         elif bootstrap["test_mode"]:  # pragma: no cover
             self.logger.debug("Test mode: do not set crash report to module")
@@ -125,9 +114,7 @@ class Cleep(BusClient):
         else:
             # no crash report specified, set dummy one (no dsn provided)
             self.logger.debug("Initialize empty crashreport")
-            self.crash_report = CrashReport(
-                None, "CleepDevice", "0.0.0", {}, False, True
-            )
+            self.crash_report = CrashReport(None, "CleepDevice", "0.0.0", {}, False, True)
 
     @staticmethod
     def _file_is_empty(path):
@@ -237,10 +224,7 @@ class Cleep(BusClient):
         if not isinstance(config, dict):
             raise InvalidParameter('Parameter "config" must be a dict')
         if not self._has_config_file():
-            raise Exception(
-                "Module %s has no configuration file configured"
-                % self.__class__.__name__
-            )
+            raise Exception("Module %s has no configuration file configured" % self.__class__.__name__)
 
         # get lock
         self.__config_lock.acquire(True)
@@ -356,9 +340,7 @@ class Cleep(BusClient):
 
         # check config is a dict, only supported format for config file
         if not isinstance(config, dict):
-            self.logger.warning(
-                "Invalid configuration file content, only dict content are supported. Reset its content."
-            )
+            self.logger.warning("Invalid configuration file content, only dict content are supported. Reset its content.")
             config = {}
 
         fixed = False
@@ -392,9 +374,7 @@ class Cleep(BusClient):
             InvalidParameter: if driver has invalid base class
         """
         if self.__execution_step.step != ExecutionStep.INIT:
-            self.logger.warning(
-                "Driver registration must be done during INIT step (in application constructor)"
-            )
+            self.logger.warning("Driver registration must be done during INIT step (in application constructor)")
         # check driver
         if not isinstance(driver, Driver):
             raise InvalidParameter("Driver must be instance of base Driver class")
@@ -583,9 +563,7 @@ class Cleep(BusClient):
             bool: True if module is loaded, False otherwise.
         """
         try:
-            resp = self.send_command(
-                "is_module_loaded", "inventory", {"module": module}
-            )
+            resp = self.send_command("is_module_loaded", "inventory", {"module": module})
             if resp.error:
                 self.logger.error("Unable to request inventory: %s", resp.message)
                 return False
@@ -594,9 +572,7 @@ class Cleep(BusClient):
 
         except:
             self.logger.exception("Unable to know if module is loaded:")
-            self.crash_report.report_exception(
-                {"message": "Unable to know if module is loaded", "module": module}
-            )
+            self.crash_report.report_exception({"message": "Unable to know if module is loaded", "module": module})
             return False
 
     def _on_event(self, event):
@@ -674,10 +650,7 @@ class Cleep(BusClient):
         for parameter in parameters:
             self.logger.trace("Check parameter %s", parameter)
             # none
-            if (
-                "none" not in parameter
-                or ("none" in parameter and not parameter["none"])
-            ) and parameter["value"] is None:
+            if ("none" not in parameter or ("none" in parameter and not parameter["none"])) and parameter["value"] is None:
                 raise MissingParameter('Parameter "%s" is missing' % parameter["name"])
             if parameter["value"] is None:
                 # nothing else to check, parameter value is allowed as None
@@ -695,10 +668,7 @@ class Cleep(BusClient):
 
             # empty
             if (
-                (
-                    "empty" not in parameter
-                    or ("empty" in parameter and not parameter["empty"])
-                )
+                ("empty" not in parameter or ("empty" in parameter and not parameter["empty"]))
                 and parameter.get("type", str) is str
                 and len(parameter["value"]) == 0
             ):
@@ -720,9 +690,7 @@ class Cleep(BusClient):
                     }
                 )
             for validator in validators:
-                if "validator" in validator and not validator["validator"](
-                    parameter["value"]
-                ):
+                if "validator" in validator and not validator["validator"](parameter["value"]):
                     raise InvalidParameter(
                         validator["message"]
                         if validator.get("message")
@@ -748,12 +716,8 @@ class Cleep(BusClient):
             MessageResponse: message response instance
         """
         if not self._external_bus_name:
-            self.logger.warning(
-                "Unable to send message to peer because there is no external bus application installed"
-            )
-            return MessageResponse(
-                error=True, message="No external bus application installed"
-            )
+            self.logger.warning("Unable to send message to peer because there is no external bus application installed")
+            return MessageResponse(error=True, message="No external bus application installed")
 
         # send command to internal message bus
         return self.send_command(
@@ -779,12 +743,8 @@ class Cleep(BusClient):
             params (dict): event parameters. Default None
         """
         if not self._external_bus_name:
-            self.logger.warning(
-                "Unable to send message to peer because there is no external bus application installed"
-            )
-            return MessageResponse(
-                error=True, message="No external bus application installed"
-            )
+            self.logger.warning("Unable to send message to peer because there is no external bus application installed")
+            return MessageResponse(error=True, message="No external bus application installed")
 
         # send command to internal message bus
         return self.send_command(
@@ -831,10 +791,7 @@ class CleepRpcWrapper(Cleep):
         Returns:
             returns any data
         """
-        raise NotImplementedError(
-            'wrap_request function must be implemented in "%s"'
-            % self.__class__.__name__
-        )
+        raise NotImplementedError('wrap_request function must be implemented in "%s"' % self.__class__.__name__)
 
 
 class CleepModule(Cleep):
@@ -925,9 +882,7 @@ class CleepModule(Cleep):
         # events
         self.deleted_device_event = None
         try:
-            self.deleted_device_event = self.events_broker.get_event_instance(
-                "core.device.deleted"
-            )
+            self.deleted_device_event = self.events_broker.get_event_instance("core.device.deleted")
         except:
             pass
 
@@ -1100,9 +1055,7 @@ class CleepModule(Cleep):
         data_["update"] = int(time.time())
 
         # update data
-        devices[device_uuid].update(
-            {k: v for k, v in data_.items() if k in devices[device_uuid].keys()}
-        )
+        devices[device_uuid].update({k: v for k, v in data_.items() if k in devices[device_uuid].keys()})
 
         # save data
         return self._set_config_field("devices", devices)
@@ -1305,9 +1258,7 @@ class CleepModule(Cleep):
         commands = self.get_module_commands()
         for command_name in commands:
             command_pointer = getattr(command_owner, command_name)
-            app_doc_validity[command_name] = cleep_doc.is_command_doc_valid(
-                command_pointer, with_details
-            )
+            app_doc_validity[command_name] = cleep_doc.is_command_doc_valid(command_pointer, with_details)
 
         return app_doc_validity
 
@@ -1331,9 +1282,7 @@ class CleepModule(Cleep):
             path = inspect.getfile(self.__class__)
             if path.endswith(".pyc"):
                 path = path[:-1]
-            temp_module_name = (
-                f"_cleep_doccheck_{self.__class__.__name__}_{time.time_ns()}"
-            )
+            temp_module_name = f"_cleep_doccheck_{self.__class__.__name__}_{time.time_ns()}"
             spec = importlib.util.spec_from_file_location(temp_module_name, path)
             if spec is None or spec.loader is None:
                 raise RuntimeError(f"Unable to load module spec from {path}")
@@ -1341,15 +1290,10 @@ class CleepModule(Cleep):
             spec.loader.exec_module(module)
             return getattr(module, self.__class__.__name__)
         except Exception:
-            self.logger.exception(
-                "Unable to load module from disk for documentation check, "
-                "falling back to in-memory class"
-            )
+            self.logger.exception("Unable to load module from disk for documentation check, " "falling back to in-memory class")
             return self.__class__
 
-    def send_command_advanced(
-        self, command, to, params=None, timeout=3.0, raise_exc=False
-    ):
+    def send_command_advanced(self, command, to, params=None, timeout=3.0, raise_exc=False):
         """
         Send command as default send_command function but handle errors logging them and return data
         It also can throw exception if requested
@@ -1445,8 +1389,7 @@ class CleepResources(CleepModule):
             if "already has permanent module" not in str(exc):
                 raise
             self.logger.error(
-                'Permanent resource conflict for module "%s": %s. '
-                "Registering without permanent hold (first claimant wins).",
+                'Permanent resource conflict for module "%s": %s. ' "Registering without permanent hold (first claimant wins).",
                 self.MODULE_NAME,
                 exc,
             )
@@ -1520,10 +1463,7 @@ class CleepResources(CleepModule):
         Override `_on_resource_granted` for session-aware handling, or this
         method for simple single-name apps.
         """
-        raise NotImplementedError(
-            'Method "_resource_acquired" must be implemented in "%s"'
-            % self.__class__.__name__
-        )
+        raise NotImplementedError('Method "_resource_acquired" must be implemented in "%s"' % self.__class__.__name__)
 
     def _resource_needs_to_be_released(self, resource_name):
         """
@@ -1532,10 +1472,7 @@ class CleepResources(CleepModule):
         Override `_on_resource_revoke_requested` / `_on_resource_revoked` for
         session-aware handling.
         """
-        raise NotImplementedError(
-            'Method "_resource_needs_to_be_released" must be implemented in "%s"'
-            % self.__class__.__name__
-        )
+        raise NotImplementedError('Method "_resource_needs_to_be_released" must be implemented in "%s"' % self.__class__.__name__)
 
     def _need_resource(
         self,
@@ -1551,9 +1488,7 @@ class CleepResources(CleepModule):
             priority (ResourcePriority|None): defaults to NORMAL
             timeout_s (float|None): steal timeout seconds
         """
-        return self._need_resources(
-            (resource_name,), priority=priority, timeout_s=timeout_s
-        )
+        return self._need_resources((resource_name,), priority=priority, timeout_s=timeout_s)
 
     def _need_resources(self, resource_names, priority=None, timeout_s=None):
         """
@@ -1593,9 +1528,7 @@ class CleepResources(CleepModule):
         Args:
             resource_name (str): catalogue name
         """
-        return self.__critical_resources.release_by_module(
-            self.MODULE_NAME, resource_name
-        )
+        return self.__critical_resources.release_by_module(self.MODULE_NAME, resource_name)
 
     def _release_resource_session(self, session):
         """
@@ -1664,13 +1597,9 @@ class CleepRenderer(CleepModule):
             Exception: if RENDERER_PROFILES member is not defined
         """
         if getattr(self, "RENDERER_PROFILES", None) is None:
-            raise Exception(
-                'RENDERER_PROFILES is not defined in "%s"' % self.__class__.__name__
-            )
+            raise Exception('RENDERER_PROFILES is not defined in "%s"' % self.__class__.__name__)
         if not isinstance(self.RENDERER_PROFILES, list):
-            raise Exception(
-                'RENDERER_PROFILES must be a list in "%s"' % self.__class__.__name__
-            )
+            raise Exception('RENDERER_PROFILES must be a list in "%s"' % self.__class__.__name__)
 
         # cache profile types as string
         for profile in self.RENDERER_PROFILES:
@@ -1696,9 +1625,7 @@ class CleepRenderer(CleepModule):
         except NotImplementedError:
             raise
         except:
-            self.logger.exception(
-                'Rendering profile "%s" failed (%s):', profile_name, profile_values
-            )
+            self.logger.exception('Rendering profile "%s" failed (%s):', profile_name, profile_values)
             return False
 
     def on_render(self, profile_name, profile_values):  # pragma: no cover
@@ -1715,9 +1642,7 @@ class CleepRenderer(CleepModule):
         Raises:
             NotImplementedError: if not implemented
         """
-        raise NotImplementedError(
-            'Method "on_render" must be implemented in "%s"' % self.__class__.__name__
-        )
+        raise NotImplementedError('Method "on_render" must be implemented in "%s"' % self.__class__.__name__)
 
     def get_module_commands(self):
         """
@@ -1819,9 +1744,7 @@ class CleepExternalBus(CleepModule):
             self.logger.exception("Unable to read remote access urls from inventory")
         return {}
 
-    def send_command_to_peer(
-        self, command, to, peer_uuid, params=None, timeout=5.0, manual_response=None
-    ):
+    def send_command_to_peer(self, command, to, peer_uuid, params=None, timeout=5.0, manual_response=None):
         """
         Helper function to send command message to specified peer through external bus.
 
@@ -1835,13 +1758,9 @@ class CleepExternalBus(CleepModule):
                                         filled by internal bus or is None if function is called from the module itself.
         """
         # overwrite super function to call directly internal function
-        self._send_command_to_peer(
-            command, to, peer_uuid, params, timeout, manual_response
-        )
+        self._send_command_to_peer(command, to, peer_uuid, params, timeout, manual_response)
 
-    def _send_command_to_peer(
-        self, command, to, peer_uuid, params=None, timeout=5.0, manual_response=None
-    ):
+    def _send_command_to_peer(self, command, to, peer_uuid, params=None, timeout=5.0, manual_response=None):
         """
         Send command to peer implementation
 
@@ -1856,10 +1775,7 @@ class CleepExternalBus(CleepModule):
         Warning:
             Must be implemented
         """
-        raise NotImplementedError(
-            '_send_command_to_peer function must be implemented in "%s"'
-            % self.__class__.__name__
-        )
+        raise NotImplementedError('_send_command_to_peer function must be implemented in "%s"' % self.__class__.__name__)
 
     def send_event_to_peer(self, event_name, peer_uuid, params=None):
         """
@@ -1885,10 +1801,7 @@ class CleepExternalBus(CleepModule):
         Warning:
             Must be implemented
         """
-        raise NotImplementedError(
-            '_send_event_to_peer function must be implemented in "%s"'
-            % self.__class__.__name__
-        )
+        raise NotImplementedError('_send_event_to_peer function must be implemented in "%s"' % self.__class__.__name__)
 
 
 class CleepRemoteAccessModule(CleepModule):
@@ -1971,10 +1884,7 @@ class CleepRemoteAccessModule(CleepModule):
         Raises:
             NotImplementedError: if the subclass did not override this method
         """
-        raise NotImplementedError(
-            'Method "get_remote_url_refresh" must be implemented in "%s"'
-            % self.__class__.__name__
-        )
+        raise NotImplementedError('Method "get_remote_url_refresh" must be implemented in "%s"' % self.__class__.__name__)
 
     def get_gateway_access(self):
         """
@@ -2023,9 +1933,11 @@ class CleepRemoteAccessModule(CleepModule):
         self.__ensure_gateway_token()
         self.__gateway_handler = build_gateway_handler(
             is_tunnel_open=lambda: bool(self.__published_public_url),
-            get_token=lambda: self._get_config_field(self.GATEWAY_TOKEN_CONFIG_KEY)
-            if self._has_config_field(self.GATEWAY_TOKEN_CONFIG_KEY)
-            else None,
+            get_token=lambda: (
+                self._get_config_field(self.GATEWAY_TOKEN_CONFIG_KEY)
+                if self._has_config_field(self.GATEWAY_TOKEN_CONFIG_KEY)
+                else None
+            ),
             list_peers=self._list_gateway_peers,
             get_self_uuid=self.get_device_uuid,
             auth_header=self.GATEWAY_AUTH_HEADER,
@@ -2125,9 +2037,7 @@ class CleepRemoteAccessModule(CleepModule):
             bool: True when the address is registered
         """
         try:
-            resp = self.send_command(
-                "register_remote_access_url", "inventory", {"url": url}
-            )
+            resp = self.send_command("register_remote_access_url", "inventory", {"url": url})
             if resp.error:
                 self.logger.error(
                     "Unable to request inventory register_remote_access_url: %s",

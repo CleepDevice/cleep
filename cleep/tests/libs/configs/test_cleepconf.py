@@ -1,20 +1,20 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.tests.lib import TestLib
+import io
+import logging
 import os
+import unittest
+from configparser import ConfigParser
+from pprint import pprint
+from unittest.mock import ANY, Mock
 from uuid import UUID
+
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
 from cleep.libs.configs.cleepconf import CleepConf
 from cleep.libs.internals.cleepfilesystem import CleepFilesystem
-from cleep.exception import MissingParameter, InvalidParameter, CommandError
-import unittest
-import logging
-from pprint import pprint
-import io
-from unittest.mock import Mock
-from configparser import ConfigParser
 from cleep.libs.tests.common import get_log_level
-from unittest.mock import ANY
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -25,9 +25,7 @@ class CleepConfTests(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
 
         self.fs = CleepFilesystem()
         self.fs.enable_write()
@@ -188,10 +186,13 @@ class CleepConfTests(unittest.TestCase):
     def test_get_auth(self):
         auth = self.rc.get_auth()
 
-        self.assertDictEqual(auth, {
-            "enabled": True,
-            "accounts": ["test"],
-        })
+        self.assertDictEqual(
+            auth,
+            {
+                "enabled": True,
+                "accounts": ["test"],
+            },
+        )
 
     def test_add_auth_account(self):
         self.rc.add_auth_account("cleep", "cleep")
@@ -236,9 +237,7 @@ class CleepConfTests(unittest.TestCase):
         self.assertTrue(result)
 
     def test_get_device_uuid(self):
-        self.assertEqual(
-            self.rc.get_device_uuid(), "11111111-2222-3333-4444-555555555555"
-        )
+        self.assertEqual(self.rc.get_device_uuid(), "11111111-2222-3333-4444-555555555555")
 
     def test_check_generates_device_uuid_when_missing(self):
         conf = ConfigParser()

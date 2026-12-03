@@ -3,6 +3,7 @@
 
 import re
 import time
+
 from cleep.libs.internals.console import Console
 
 
@@ -25,10 +26,7 @@ class Blkid(Console):
         Refresh data
         """
         # check if refresh is needed
-        if (
-            self.timestamp is not None
-            and time.time() - self.timestamp <= self.CACHE_DURATION
-        ):
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:
             self.logger.trace("Use cached data")
             return
 

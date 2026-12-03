@@ -8,12 +8,8 @@ empty parses) without hardcoding a distribution name.
 
 from pathlib import Path
 
-COMMANDS_FIXTURES = (
-    Path(__file__).resolve().parents[2] / "tests" / "libs" / "commands" / "fixtures"
-)
-CONFIGS_FIXTURES = (
-    Path(__file__).resolve().parents[2] / "tests" / "libs" / "configs" / "fixtures"
-)
+COMMANDS_FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "libs" / "commands" / "fixtures"
+CONFIGS_FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "libs" / "configs" / "fixtures"
 
 # --- command contracts ---
 ALSA_CARD_KEYS = ("name", "desc", "devices")

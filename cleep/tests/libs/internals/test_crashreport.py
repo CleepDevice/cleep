@@ -1,14 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.tests.lib import TestLib
+import logging
 import os
+import unittest
+from unittest.mock import Mock
 
 import cleep.libs.internals.crashreport as crashreport
-import unittest
-import logging
-from unittest.mock import Mock
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -43,9 +43,7 @@ class CrashReportTests(unittest.TestCase):
         self.sentry_configure_scope = Mock()
         self.sentry_configure_scope.return_value.__enter__ = Mock()
         self.configure_scope = MockedScope()
-        self.sentry_configure_scope.return_value.__enter__.return_value = (
-            self.configure_scope
-        )
+        self.sentry_configure_scope.return_value.__enter__.return_value = self.configure_scope
         self.sentry_configure_scope.return_value.__exit__ = Mock()
         # self.sentry_configure_scope.set_tag = Mock()
         crashreport.configure_scope = self.sentry_configure_scope
@@ -66,9 +64,7 @@ class CrashReportTests(unittest.TestCase):
         self.sentry_capture_exception = Mock()
         crashreport.SentryCaptureException = self.sentry_capture_exception
 
-        self.c = crashreport.CrashReport(
-            "mytoken", "myproduct", "myversion", {"mylib": "mylibversion"}
-        )
+        self.c = crashreport.CrashReport("mytoken", "myproduct", "myversion", {"mylib": "mylibversion"})
 
     def tearDown(self):
         pass
@@ -88,9 +84,7 @@ class CrashReportTests(unittest.TestCase):
     def test_check_disabled_at_startup(self):
         c = crashreport.CrashReport(None, "myproduct", "myversion")
         self.assertFalse(c.is_enabled())
-        c = crashreport.CrashReport(
-            "mytoken", "myproduct", "myversion", disabled_by_core=True
-        )
+        c = crashreport.CrashReport("mytoken", "myproduct", "myversion", disabled_by_core=True)
         self.assertFalse(c.is_enabled())
 
     def test_debug_mode(self):

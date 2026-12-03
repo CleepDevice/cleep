@@ -1,10 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.internals.console import Console
+import logging
 import re
 import time
-import logging
+
+from cleep.libs.internals.console import Console
+
 
 class Lsmod(Console):
     """
@@ -19,7 +21,7 @@ class Lsmod(Console):
         """
         Console.__init__(self)
 
-        #members
+        # members
         self.logger = logging.getLogger(self.__class__.__name__)
         self.timestamp = None
         self.modules = []
@@ -28,21 +30,21 @@ class Lsmod(Console):
         """
         Refresh all data
         """
-        #check if refresh is needed
-        if self.timestamp is not None and time.time()-self.timestamp<=self.CACHE_DURATION:
-            self.logger.trace('Use cached data')
+        # check if refresh is needed
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:
+            self.logger.trace("Use cached data")
             return
 
-        res = self.command(u'/bin/lsmod | /usr/bin/awk \'NR>1 { print $1}\'')
+        res = self.command("/bin/lsmod | /usr/bin/awk 'NR>1 { print $1}'")
         modules = []
-        if not res[u'error'] and not res[u'killed']:
-            for module in res[u'stdout']:
+        if not res["error"] and not res["killed"]:
+            for module in res["stdout"]:
                 modules.append(module)
 
-        #save devices
+        # save devices
         self.modules = modules
 
-        #update timestamp
+        # update timestamp
         self.timestamp = time.time()
 
     def get_loaded_modules(self):
@@ -65,5 +67,4 @@ class Lsmod(Console):
         """
         self.__refresh()
 
-        return module.replace(u'-', u'_') in self.modules
-
+        return module.replace("-", "_") in self.modules

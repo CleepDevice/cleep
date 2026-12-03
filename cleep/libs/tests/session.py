@@ -3,25 +3,26 @@
 from gevent import monkey
 
 monkey.patch_all()
-from cleep.libs.internals.eventsbroker import EventsBroker
-from cleep.libs.internals.profileformattersbroker import ProfileFormattersBroker
+import logging
+import os
+import re
+import traceback
+import types
+import warnings
+from threading import Event
+from unittest.mock import MagicMock
+
+import cleep.libs.internals.tools as tools
+from cleep import bus
+from cleep.common import ExecutionStep, MessageResponse
+from cleep.exception import CommandError, NoResponse
+from cleep.libs.internals import event
 from cleep.libs.internals.cleepfilesystem import CleepFilesystem
 from cleep.libs.internals.criticalresources import CriticalResources
-from cleep.libs.internals.taskfactory import TaskFactory
-from cleep.exception import NoResponse, CommandError
-from cleep import bus
-from cleep.libs.internals import event
-import cleep.libs.internals.tools as tools
-from cleep.common import ExecutionStep, MessageResponse
 from cleep.libs.internals.drivers import Drivers
-from threading import Event
-import os
-import logging
-import types
-import traceback
-from unittest.mock import MagicMock
-import re
-import warnings
+from cleep.libs.internals.eventsbroker import EventsBroker
+from cleep.libs.internals.profileformattersbroker import ProfileFormattersBroker
+from cleep.libs.internals.taskfactory import TaskFactory
 
 TRACE = tools.TRACE
 
@@ -137,9 +138,7 @@ class TestSession:
 
         self.task_factory = TaskFactory({"app_stop_event": self.__app_stop_event})
 
-        critical_resources = CriticalResources(
-            {"task_factory": self.task_factory}, debug
-        )
+        critical_resources = CriticalResources({"task_factory": self.task_factory}, debug)
 
         return {
             "internal_bus": internal_bus,
@@ -168,11 +167,7 @@ class TestSession:
         """
         for item in traceback.extract_stack():
             if os.path.basename(item.filename).startswith("test_"):
-                return (
-                    item.name
-                    if item.name != "<module>"
-                    else "<test case name hidden by coverage>"
-                )
+                return item.name if item.name != "<module>" else "<test case name hidden by coverage>"
         return "<test case name not found>"
 
     def setup(
@@ -202,9 +197,7 @@ class TestSession:
 
         # logger
         self.logger = logging.getLogger(self.__class__.__name__)
-        self.__debug_enabled = (
-            True if logging.getLogger().getEffectiveLevel() <= logging.DEBUG else False
-        )
+        self.__debug_enabled = True if logging.getLogger().getEffectiveLevel() <= logging.DEBUG else False
         self.test_case_name = self.__get_test_case_name()
         self.logger.debug("==> Running %s", self.__test_id())
 
@@ -297,9 +290,7 @@ class TestSession:
                 ) from error
 
         # config
-        if self.__module_instance and hasattr(
-            self.__module_instance, "MODULE_CONFIG_FILE"
-        ):
+        if self.__module_instance and hasattr(self.__module_instance, "MODULE_CONFIG_FILE"):
             path = os.path.join(
                 self.__module_instance.CONFIG_DIR,
                 self.__module_instance.MODULE_CONFIG_FILE,
@@ -325,9 +316,7 @@ class TestSession:
         """
         # logger
         self.logger = logging.getLogger(self.__class__.__name__)
-        self.__debug_enabled = (
-            True if logging.getLogger().getEffectiveLevel() <= logging.DEBUG else False
-        )
+        self.__debug_enabled = True if logging.getLogger().getEffectiveLevel() <= logging.DEBUG else False
         self.test_case_name = self.__get_test_case_name()
 
         # bootstrap object
@@ -351,9 +340,7 @@ class TestSession:
         """
         return list(self.__bus_command_handlers.keys())
 
-    def make_mock_command(
-        self, command_name, data=None, fail=False, no_response=False, side_effect=None
-    ):
+    def make_mock_command(self, command_name, data=None, fail=False, no_response=False, side_effect=None):
         """
         Help user to make a ready to use command object
 
@@ -407,9 +394,7 @@ class TestSession:
             command_name (string): command name
         """
         if command_name not in self.__bus_command_handlers:
-            raise Exception(
-                f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)'
-            )
+            raise Exception(f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)')
 
         self.__bus_command_handlers[command_name]["fail"] = False
         self.__bus_command_handlers[command_name]["noresponse"] = False
@@ -431,9 +416,7 @@ class TestSession:
             command_name (string): command name
         """
         if command_name not in self.__bus_command_handlers:
-            raise Exception(
-                f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)'
-            )
+            raise Exception(f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)')
 
         self.__bus_command_handlers[command_name]["fail"] = True
         self.__bus_command_handlers[command_name]["noresponse"] = False
@@ -446,9 +429,7 @@ class TestSession:
             command_name (string): command name
         """
         if command_name not in self.__bus_command_handlers:
-            raise Exception(
-                f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)'
-            )
+            raise Exception(f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)')
 
         self.__bus_command_handlers[command_name]["fail"] = False
         self.__bus_command_handlers[command_name]["noresponse"] = True
@@ -463,9 +444,7 @@ class TestSession:
             side_effect (list): List of data to return. Each call to command returns first list item. If item if exception, it will be raised
         """
         if command_name not in self.__bus_command_handlers:
-            raise Exception(
-                f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)'
-            )
+            raise Exception(f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)')
 
         self.__bus_command_handlers[command_name]["fail"] = False
         self.__bus_command_handlers[command_name]["noresponse"] = False
@@ -475,9 +454,7 @@ class TestSession:
     def set_mock_command_side_effects(self, command_name, side_effects):
         """ """
         if command_name not in self.__bus_command_handlers:
-            raise Exception(
-                f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)'
-            )
+            raise Exception(f'"{command_name}" not mocked. Please mock it first (session.add_mock_command)')
 
     def command_called(self, command_name):
         """
@@ -535,23 +512,15 @@ class TestSession:
             bool: True if command called with params
         """
         if command_name in self.__bus_command_handlers:
-            params_check = self.__check_command_called_with_params(
-                self.__bus_command_handlers[command_name], params
-            )
+            params_check = self.__check_command_called_with_params(self.__bus_command_handlers[command_name], params)
             params_error = (
-                "  Expected params: %s\n  Received params: %s"
-                % (params, self.__bus_command_handlers[command_name]["params"])
+                "  Expected params: %s\n  Received params: %s" % (params, self.__bus_command_handlers[command_name]["params"])
                 if not params_check
                 else ""
             )
-            to_check = (
-                True
-                if to is None
-                else self.__bus_command_handlers[command_name]["lastto"] == to
-            )
+            to_check = True if to is None else self.__bus_command_handlers[command_name]["lastto"] == to
             to_error = (
-                "  Expected to: %s\n  Current to: %s"
-                % (to, self.__bus_command_handlers[command_name]["lastto"])
+                "  Expected to: %s\n  Current to: %s" % (to, self.__bus_command_handlers[command_name]["lastto"])
                 if not to_check
                 else ""
             )
@@ -559,8 +528,7 @@ class TestSession:
             check = params_check and to_check
             if not check:
                 self.logger.fatal(
-                    "TEST: command_called_with failed:\n%s%s%s"
-                    % (params_error, ("\n" if params_error else ""), to_error)
+                    "TEST: command_called_with failed:\n%s%s%s" % (params_error, ("\n" if params_error else ""), to_error)
                 )
             return check
 
@@ -597,9 +565,7 @@ class TestSession:
 
         # check command recipient
         if to is not None:
-            assert self.__bus_command_handlers[command_name]["lastto"] == to, (
-                'Command "%s" recipient is different' % command_name
-            )
+            assert self.__bus_command_handlers[command_name]["lastto"] == to, 'Command "%s" recipient is different' % command_name
 
     def assert_command_called_with(self, command_name, params, to=None):
         """
@@ -615,17 +581,13 @@ class TestSession:
 
         # check command params
         if len(self.__bus_command_handlers[command_name]["params"]) == 1:
-            if type(params) is not type(
-                self.__bus_command_handlers[command_name]["params"][0]
-            ):
+            if type(params) is not type(self.__bus_command_handlers[command_name]["params"][0]):
                 self._fail(
                     'Command "%s" parameters differs: %s is not %s (%s)'
                     % (
                         command_name,
                         type(params).__name__,
-                        type(
-                            self.__bus_command_handlers[command_name]["params"][0]
-                        ).__name__,
+                        type(self.__bus_command_handlers[command_name]["params"][0]).__name__,
                         self.__bus_command_handlers[command_name]["params"][0],
                     )
                 )
@@ -638,9 +600,7 @@ class TestSession:
                     'Command "%s" parameters are not None' % command_name
                 )
         else:
-            params_check = self.__check_command_called_with_params(
-                self.__bus_command_handlers[command_name], params
-            )
+            params_check = self.__check_command_called_with_params(self.__bus_command_handlers[command_name], params)
             if not params_check:
                 self._fail(
                     'Command "%s" was not called with awaited parameters\n  Expected params: %s\n  Received params: %s'
@@ -653,9 +613,7 @@ class TestSession:
 
         # check command recipient
         if to is not None:
-            assert self.__bus_command_handlers[command_name]["lastto"] == to, (
-                'Command "%s" recipient is different' % command_name
-            )
+            assert self.__bus_command_handlers[command_name]["lastto"] == to, 'Command "%s" recipient is different' % command_name
 
     def event_called(self, event_name):
         """
@@ -673,17 +631,13 @@ class TestSession:
         """
         Assert specified event was not called
         """
-        assert self.event_call_count(event_name) == 0, (
-            'Event "%s" was called while it should not' % event_name
-        )
+        assert self.event_call_count(event_name) == 0, 'Event "%s" was called while it should not' % event_name
 
     def assert_event_called(self, event_name):
         """
         Same as event_called with assertion
         """
-        assert self.event_call_count(event_name) > 0, (
-            'Event "%s" was not called while it should' % event_name
-        )
+        assert self.event_call_count(event_name) > 0, 'Event "%s" was not called while it should' % event_name
 
     def event_call_count(self, event_name):
         """
@@ -711,10 +665,7 @@ class TestSession:
         last_params = self.get_last_event_params(event_name)
         check = True if params == last_params else False
         if not check:
-            self.logger.fatal(
-                "TEST: event_called_with failed:\n  Expected: %s\n  Current:  %s"
-                % (params, last_params)
-            )
+            self.logger.fatal("TEST: event_called_with failed:\n  Expected: %s\n  Current:  %s" % (params, last_params))
         return check
 
     def assert_event_called_with(self, event_name, params, device_id=None):
@@ -726,13 +677,9 @@ class TestSession:
             params (dict): event parameters
             device_id (string): device id
         """
-        assert self.event_call_count(event_name) > 0, (
-            'Event "%s" was not called' % event_name
-        )
+        assert self.event_call_count(event_name) > 0, 'Event "%s" was not called' % event_name
         last_params = self.get_last_event_params(event_name)
-        assert params == last_params, (
-            'Event "%s" parameters are differents' % event_name
-        )
+        assert params == last_params, 'Event "%s" parameters are differents' % event_name
         if device_id is not None:
             last_deviceid = self.get_last_event_device_id(event_name)
             assert device_id == last_deviceid
@@ -769,25 +716,15 @@ class TestSession:
         if request and request.command in self.__bus_command_handlers:
             self.logger.debug('TEST: push command "%s"' % request.command)
             self.__bus_command_handlers[request.command]["calls"] += 1
-            self.__bus_command_handlers[request.command]["params"].append(
-                request.params
-            )
-            self.__bus_command_handlers[request.command][
-                "lastdeviceid"
-            ] = request.device_id
+            self.__bus_command_handlers[request.command]["params"].append(request.params)
+            self.__bus_command_handlers[request.command]["lastdeviceid"] = request.device_id
             self.__bus_command_handlers[request.command]["lastto"] = request.to
 
             if self.__bus_command_handlers[request.command]["fail"]:
-                self.logger.debug(
-                    'TEST: command "%s" fails for tests' % request.command
-                )
-                raise CommandError(
-                    'TEST: command "%s" fails for tests' % request.command
-                )
+                self.logger.debug('TEST: command "%s" fails for tests' % request.command)
+                raise CommandError('TEST: command "%s" fails for tests' % request.command)
             elif self.__bus_command_handlers[request.command]["noresponse"]:
-                self.logger.debug(
-                    'TEST: command "%s" returns no response for tests' % request.command
-                )
+                self.logger.debug('TEST: command "%s" returns no response for tests' % request.command)
                 raise NoResponse(
                     request.to,
                     request.timeout,
@@ -795,9 +732,7 @@ class TestSession:
                 )
 
             cmd_data = self.__bus_command_handlers[request.command]["data"]
-            cmd_side_effect = self.__bus_command_handlers[request.command][
-                "side_effect"
-            ]
+            cmd_side_effect = self.__bus_command_handlers[request.command]["side_effect"]
             if cmd_data is None and cmd_side_effect is None:
                 data = cmd_data
             elif isinstance(cmd_side_effect, list):
@@ -811,9 +746,7 @@ class TestSession:
                         )
                         raise data
                     elif isinstance(data, CommandFailure):
-                        self.logger.debug(
-                            'TEST: command "%s" fails for test', request.command
-                        )
+                        self.logger.debug('TEST: command "%s" fails for test', request.command)
                         return MessageResponse(
                             error=True,
                             data=None,

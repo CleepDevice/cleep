@@ -3,9 +3,11 @@
 
 import logging
 import time
-from cleep.libs.internals.console import AdvancedConsole
-from cleep.libs.configs.wpasupplicantconf import WpaSupplicantConf
+
 import cleep.libs.internals.tools as Tools
+from cleep.libs.configs.wpasupplicantconf import WpaSupplicantConf
+from cleep.libs.internals.console import AdvancedConsole
+
 
 class Iwlist(AdvancedConsole):
     """
@@ -14,8 +16,8 @@ class Iwlist(AdvancedConsole):
 
     CACHE_DURATION = 2.0
 
-    FREQ_2_4GHZ = '2.4GHz'
-    FREQ_5GHZ = '5GHz'
+    FREQ_2_4GHZ = "2.4GHz"
+    FREQ_5GHZ = "5GHz"
 
     def __init__(self):
         """
@@ -24,7 +26,7 @@ class Iwlist(AdvancedConsole):
         AdvancedConsole.__init__(self)
 
         # members
-        self._command = '/sbin/iwlist %s scan'
+        self._command = "/sbin/iwlist %s scan"
         self.timestamp = None
         self.logger = logging.getLogger(self.__class__.__name__)
         # self.logger.setLevel(logging.DEBUG)
@@ -40,15 +42,15 @@ class Iwlist(AdvancedConsole):
             interface (string): interface to scan
         """
         # check if refresh is needed
-        if self.timestamp is not None and time.time()-self.timestamp <= self.CACHE_DURATION:
-            self.logger.trace('Don\'t refresh')
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:
+            self.logger.trace("Don't refresh")
             return
 
         self.__last_scanned_interface = interface
         results = self.find(
             self._command % interface,
-            r'Cell \d+|ESSID:\"(.*?)\"|IE:\s*(.*)|Encryption key:(.*)|Signal level=(\d{1,3})/100|Signal level=(-\d+) dBm|Frequency:(\d+\.\d+) GHz',
-            timeout=15.0
+            r"Cell \d+|ESSID:\"(.*?)\"|IE:\s*(.*)|Encryption key:(.*)|Signal level=(\d{1,3})/100|Signal level=(-\d+) dBm|Frequency:(\d+\.\d+) GHz",
+            timeout=15.0,
         )
         # self.logger.trace('Results: %s' % results)
 
@@ -65,80 +67,80 @@ class Iwlist(AdvancedConsole):
             # filter None values
             groups = list(filter(lambda v: v is not None, groups))
 
-            if group.startswith('Cell'):
+            if group.startswith("Cell"):
                 # create new empty entry
                 current_entry = {
-                    'interface': interface,
-                    'network': None,
-                    'encryption': None,
-                    'signallevel': 0,
-                    'wpa2': False,
-                    'wpa': False,
-                    'encryption_key': '',
-                    'frequencies': []
+                    "interface": interface,
+                    "network": None,
+                    "encryption": None,
+                    "signallevel": 0,
+                    "wpa2": False,
+                    "wpa": False,
+                    "encryption_key": "",
+                    "frequencies": [],
                 }
 
-            elif group.startswith('ESSID'):
+            elif group.startswith("ESSID"):
                 # network
                 if len(groups[0]) > 0 and groups[0] not in entries:
                     # new network detected, store item in final entries list
-                    current_entry['network'] = groups[0]
+                    current_entry["network"] = groups[0]
                     if frequency is not None:
-                        current_entry['frequencies'].append(frequency) # pylint: disable=E1136
+                        current_entry["frequencies"].append(frequency)  # pylint: disable=E1136
                     entries[groups[0]] = current_entry
 
                 elif len(groups[0]) > 0 and frequency is not None:
                     # append frequency on existing entry
-                    if frequency not in entries[groups[0]]['frequencies']:
-                        entries[groups[0]]['frequencies'].append(frequency)
+                    if frequency not in entries[groups[0]]["frequencies"]:
+                        entries[groups[0]]["frequencies"].append(frequency)
 
                 # reset frequency
                 frequency = None
 
-            elif group.startswith('IE') and current_entry is not None and groups[0].lower().find('wpa2') >= 0:
+            elif group.startswith("IE") and current_entry is not None and groups[0].lower().find("wpa2") >= 0:
                 # wpa2
-                current_entry['wpa2'] = True
+                current_entry["wpa2"] = True
 
-            elif group.startswith('IE') and current_entry is not None and groups[0].lower().find('wpa') >= 0:
+            elif group.startswith("IE") and current_entry is not None and groups[0].lower().find("wpa") >= 0:
                 # wpa
-                current_entry['wpa'] = True
+                current_entry["wpa"] = True
 
-            elif group.startswith('Encryption key') and current_entry:
+            elif group.startswith("Encryption key") and current_entry:
                 # encryption key (wep or unsecured)
-                current_entry['encryption_key'] = groups[0]
+                current_entry["encryption_key"] = groups[0]
 
-            elif group.startswith('Frequency'):
+            elif group.startswith("Frequency"):
                 # frequency
-                if groups[0].startswith('2.'):
+                if groups[0].startswith("2."):
                     frequency = self.FREQ_2_4GHZ
-                elif groups[0].startswith('5.'):
+                elif groups[0].startswith("5."):
                     frequency = self.FREQ_5GHZ
 
-            elif group.startswith('Signal level') and current_entry:
+            elif group.startswith("Signal level") and current_entry:
                 # signal level
                 if groups[0].isdigit():
-                    current_entry['signallevel'] = int(groups[0])
-                elif groups[0].startswith('-'):
-                    current_entry['signallevel'] = Tools.dbm_to_percent(int(groups[0]))
+                    current_entry["signallevel"] = int(groups[0])
+                elif groups[0].startswith("-"):
+                    current_entry["signallevel"] = Tools.dbm_to_percent(int(groups[0]))
 
         # log entries
-        self.logger.debug('Entries: %s' % entries)
+        self.logger.debug("Entries: %s" % entries)
 
         # compute encryption value
         for network in entries:
-            if entries[network]['wpa2']:
-                entries[network]['encryption'] = WpaSupplicantConf.ENCRYPTION_TYPE_WPA2
-            elif entries[network]['wpa']:
-                entries[network]['encryption'] = WpaSupplicantConf.ENCRYPTION_TYPE_WPA
-            elif entries[network]['encryption_key'].lower() == 'on':
-                entries[network]['encryption'] = WpaSupplicantConf.ENCRYPTION_TYPE_WEP
-            elif entries[network]['encryption_key'].lower() == 'off':
-                entries[network]['encryption'] = WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED
+            if entries[network]["wpa2"]:
+                entries[network]["encryption"] = WpaSupplicantConf.ENCRYPTION_TYPE_WPA2
+            elif entries[network]["wpa"]:
+                entries[network]["encryption"] = WpaSupplicantConf.ENCRYPTION_TYPE_WPA
+            elif entries[network]["encryption_key"].lower() == "on":
+                entries[network]["encryption"] = WpaSupplicantConf.ENCRYPTION_TYPE_WEP
+            elif entries[network]["encryption_key"].lower() == "off":
+                entries[network]["encryption"] = WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED
             else:
-                entries[network]['encryption'] = WpaSupplicantConf.ENCRYPTION_TYPE_UNKNOWN
-            del entries[network]['wpa2']
-            del entries[network]['wpa']
-            del entries[network]['encryption_key']
+                entries[network]["encryption"] = WpaSupplicantConf.ENCRYPTION_TYPE_UNKNOWN
+            del entries[network]["wpa2"]
+            del entries[network]["wpa"]
+            del entries[network]["encryption_key"]
 
         # save networks and error
         self.networks = entries
@@ -181,4 +183,3 @@ class Iwlist(AdvancedConsole):
         self.__refresh(interface)
 
         return self.networks
-

@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 real_datetime_class = datetime.datetime
 
+
 def mock_datetime(target, datetime_module):
     class DatetimeSubclassMeta(type):
         @classmethod
@@ -27,6 +28,7 @@ def mock_datetime(target, datetime_module):
         @classmethod
         def utcnow(cls):
             import logging
+
             return target
 
         @classmethod
@@ -35,7 +37,7 @@ def mock_datetime(target, datetime_module):
 
     # Python2 & Python3-compatible metaclass
     import logging
-    MockedDatetime = DatetimeSubclassMeta('datetime', (BaseMockedDatetime,), {})
 
-    return patch.object(datetime_module, 'datetime', MockedDatetime)
+    MockedDatetime = DatetimeSubclassMeta("datetime", (BaseMockedDatetime,), {})
 
+    return patch.object(datetime_module, "datetime", MockedDatetime)

@@ -2,16 +2,17 @@
 # -*- coding: utf-8 -*-
 """Functional tests: Iwlist ↔ /sbin/iwlist (real binary)."""
 
-import unittest
 import logging
+import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.iwlist import Iwlist
 from cleep.libs.tests.functional_helpers import (
-    setup_functional,
     first_wifi_interface,
+    setup_functional,
 )
+from cleep.libs.tests.lib import TestLib
 
 IWLIST_NETWORK_KEYS = (
     "interface",

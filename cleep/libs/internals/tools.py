@@ -1,21 +1,23 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import binascii
 import base64
+import binascii
 import copy
 import io
-import os
 import logging
-import sys
-import subprocess
+import os
 import platform
 import re
+import subprocess
+import sys
+
 from passlib.utils import pbkdf2
-from cleep.libs.internals import __all__ as internals_libs
-from cleep.libs.drivers import __all__ as drivers_libs
-from cleep.libs.configs import __all__ as configs_libs
+
 from cleep.libs.commands import __all__ as commands_libs
+from cleep.libs.configs import __all__ as configs_libs
+from cleep.libs.drivers import __all__ as drivers_libs
+from cleep.libs.internals import __all__ as internals_libs
 
 COMPAT_PATTERN = r"(.*?)([>|=|<]+)(\d+\.\d+\.\d+),*"
 
@@ -937,9 +939,7 @@ def raspberry_pi_infos():
     revision = proc.communicate()[0].decode("utf-8").replace("\n", "")
     logging.trace("Raspberrypi revision=%s" % revision)
     infos = (
-        RASPBERRY_PI_REVISIONS[revision]
-        if revision and revision in RASPBERRY_PI_REVISIONS
-        else RASPBERRY_PI_REVISIONS["unknown"]
+        RASPBERRY_PI_REVISIONS[revision] if revision and revision in RASPBERRY_PI_REVISIONS else RASPBERRY_PI_REVISIONS["unknown"]
     )
     infos["revision"] = revision
 
@@ -984,9 +984,7 @@ def install_unhandled_exception_handler(crash_report):  # pragma: no cover (can 
             return
         if crash_report:
             crash_report.report_exception()
-        logging.error(
-            "Uncaught exception", exc_info=(exc_type, exc_value, exc_traceback)
-        )
+        logging.error("Uncaught exception", exc_info=(exc_type, exc_value, exc_traceback))
 
     sys.excepthook = handle_exception
 
@@ -1214,15 +1212,11 @@ def compare_versions(old_version, new_version, strict=True):
     # check versions
     old_vers = tuple(map(int, (old_version.split("."))))
     if len(old_vers) != 3:
-        raise Exception(
-            'Invalid version "%s" format, only 3 digits format allowed' % old_version
-        )
+        raise Exception('Invalid version "%s" format, only 3 digits format allowed' % old_version)
 
     new_vers = tuple(map(int, (new_version.split("."))))
     if len(new_vers) != 3:
-        raise Exception(
-            'Invalid version "%s" format, only 3 digits format allowed' % new_version
-        )
+        raise Exception('Invalid version "%s" format, only 3 digits format allowed' % new_version)
 
     # compare version
     if (strict and old_vers < new_vers) or (not strict and old_vers <= new_vers):
@@ -1253,7 +1247,7 @@ def compare_compat_string(compat_str, current_versions):
         return True
 
     for compat in compats:
-        (module, operator, version) = compat
+        module, operator, version = compat
 
         if module not in current_versions:
             # nothing to compare, consider this is an error

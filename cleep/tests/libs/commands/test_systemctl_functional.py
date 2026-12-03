@@ -2,13 +2,14 @@
 # -*- coding: utf-8 -*-
 """Functional tests: Systemctl ↔ /usr/bin/systemctl + journalctl (real binaries)."""
 
-import unittest
 import logging
+import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.systemctl import Systemctl
 from cleep.libs.tests.functional_helpers import setup_functional
+from cleep.libs.tests.lib import TestLib
 
 SYSTEMCTL_STATUS_KEYS = (
     "state",
@@ -59,10 +60,7 @@ class SystemctlFunctionalTests(unittest.TestCase):
         logs = self.s.get_service_logs("systemd-journald", minutes=5, lines=5)
         logging.info(logs)
         if logs is None:
-            self.skipTest(
-                "journalctl failed — no host journal in this container "
-                "(mount /run/systemd, dbus, /var/log/journal)"
-            )
+            self.skipTest("journalctl failed — no host journal in this container " "(mount /run/systemd, dbus, /var/log/journal)")
         self.assertIsInstance(logs, list)
         for entry in logs:
             self.assertEqual(len(entry), 3)

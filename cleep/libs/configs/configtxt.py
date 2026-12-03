@@ -1,11 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.exception import InvalidParameter, MissingParameter, CommandError
-from cleep.libs.configs.config import Config
+import io
 import os
 import re
-import io
+
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
+from cleep.libs.configs.config import Config
+
 
 class ConfigTxt(Config):
     """
@@ -17,23 +19,23 @@ class ConfigTxt(Config):
         * http://raspi.tv/how-to-enable-spi-on-the-raspberry-pi
     """
 
-    CONF = u'/boot/config.txt'
+    CONF = "/boot/config.txt"
 
-    KEY_DTOVERLAY = u'dtoverlay'
-    KEY_DTPARAM = u'dtparam'
+    KEY_DTOVERLAY = "dtoverlay"
+    KEY_DTPARAM = "dtparam"
 
-    DTOVERLAY_ONEWIRE = u'w1-gpio'
-    DTOVERLAY_LIRC = u'lirc-rpi'
-    DTOVERLAY_I2S_MMAP = u'i2s-mmap'
+    DTOVERLAY_ONEWIRE = "w1-gpio"
+    DTOVERLAY_LIRC = "lirc-rpi"
+    DTOVERLAY_I2S_MMAP = "i2s-mmap"
 
-    DTPARAM_SPI = u'spi'
-    DTPARAM_SPI_VALUE = u'on'
-    DTPARAM_I2C = u'i2c_arm'
-    DTPARAM_I2C_VALUE = u'on'
-    DTPARAM_I2S = u'i2s'
-    DTPARAM_I2S_VALUE = u'on'
-    DTPARAM_AUDIO = u'audio'
-    DTPARAM_AUDIO_VALUE = u'on'
+    DTPARAM_SPI = "spi"
+    DTPARAM_SPI_VALUE = "on"
+    DTPARAM_I2C = "i2c_arm"
+    DTPARAM_I2C_VALUE = "on"
+    DTPARAM_I2S = "i2s"
+    DTPARAM_I2S_VALUE = "on"
+    DTPARAM_AUDIO = "audio"
+    DTPARAM_AUDIO_VALUE = "on"
 
     def __init__(self, cleep_filesystem, backup=True):
         """
@@ -43,7 +45,7 @@ class ConfigTxt(Config):
             cleep_filesystem (CleepFilesystem): CleepFilesystem instance
             backup (bool): True if config.txt will backuped
         """
-        Config.__init__(self, cleep_filesystem, self.CONF, u'#', backup)
+        Config.__init__(self, cleep_filesystem, self.CONF, "#", backup)
 
     def __get_entries(self, key):
         """
@@ -64,22 +66,17 @@ class ConfigTxt(Config):
         """
         entries = {}
 
-        results = self.find(u'(#?)\s*%s=(.*?)(?:\s|\Z)+' % key, remove_none=False)
+        results = self.find("(#?)\s*%s=(.*?)(?:\s|\Z)+" % key, remove_none=False)
         self.logger.trace('Entries for "%s"' % key)
         for group, groups in results:
             self.logger.trace(groups)
             disabled = False
-            if groups[0]==u'#':
+            if groups[0] == "#":
                 disabled = True
 
-            entry = {
-                u'group': group,
-                u'key': key,
-                u'value': groups[1],
-                u'disabled': disabled
-            }
+            entry = {"group": group, "key": key, "value": groups[1], "disabled": disabled}
             entries[groups[1]] = entry
-        self.logger.trace('Entries: %s' % entries)
+        self.logger.trace("Entries: %s" % entries)
 
         return entries
 
@@ -93,7 +90,7 @@ class ConfigTxt(Config):
         entries = self.__get_entries(self.KEY_DTOVERLAY)
 
         if dtoverlay in entries:
-            return not entries[dtoverlay][u'disabled']
+            return not entries[dtoverlay]["disabled"]
         else:
             return False
 
@@ -108,32 +105,32 @@ class ConfigTxt(Config):
         entries = self.__get_entries(self.KEY_DTOVERLAY)
 
         if dtoverlay in entries:
-            if entries[dtoverlay][u'disabled']:
-                #dtoverlay is disabled
+            if entries[dtoverlay]["disabled"]:
+                # dtoverlay is disabled
                 if disable:
-                    #dtoverlay already disabled
+                    # dtoverlay already disabled
                     return True
                 else:
-                    #uncomment line
-                    return self.uncomment(entries[dtoverlay]['group'])
+                    # uncomment line
+                    return self.uncomment(entries[dtoverlay]["group"])
 
             else:
-                #dtoverlay not disabled
+                # dtoverlay not disabled
                 if disable:
-                    #disable dtoverlay
-                    return self.comment(entries[dtoverlay]['group'])
+                    # disable dtoverlay
+                    return self.comment(entries[dtoverlay]["group"])
                 else:
-                    #entry already enabled
+                    # entry already enabled
                     return True
 
         else:
-            #entry does not exist yet
+            # entry does not exist yet
             if disable:
-                #do nothing
+                # do nothing
                 return True
             else:
-                #add new dtoverlay entry
-                return self.add_lines([u'%s=%s' % (self.KEY_DTOVERLAY, dtoverlay)])
+                # add new dtoverlay entry
+                return self.add_lines(["%s=%s" % (self.KEY_DTOVERLAY, dtoverlay)])
 
     def is_onewire_enabled(self):
         """
@@ -185,14 +182,14 @@ class ConfigTxt(Config):
             bool: True if specified dtparam enabled
         """
         entries = self.__get_entries(self.KEY_DTPARAM)
-        
+
         if dtvalue is not None:
-            key = u'%s=%s' % (dtparam, dtvalue)
+            key = "%s=%s" % (dtparam, dtvalue)
         else:
-            key = u'%s' % dtparam
+            key = "%s" % dtparam
 
         if key in entries:
-            return not entries[key][u'disabled']
+            return not entries[key]["disabled"]
         else:
             return False
 
@@ -207,37 +204,37 @@ class ConfigTxt(Config):
         entries = self.__get_entries(self.KEY_DTPARAM)
 
         if dtvalue is not None:
-            key = u'%s=%s' % (dtparam, dtvalue)
+            key = "%s=%s" % (dtparam, dtvalue)
         else:
-            key = u'%s' % dtparam
+            key = "%s" % dtparam
 
         if key in entries:
-            if entries[key][u'disabled']:
-                #dtparam is disabled
+            if entries[key]["disabled"]:
+                # dtparam is disabled
                 if disable:
-                    #dtparam already disabled
+                    # dtparam already disabled
                     return True
                 else:
-                    #uncomment line
-                    return self.uncomment(entries[key]['group'])
+                    # uncomment line
+                    return self.uncomment(entries[key]["group"])
 
             else:
-                #dtparam not disabled
+                # dtparam not disabled
                 if disable:
-                    #disable dtparam
-                    return self.comment(entries[key]['group'])
+                    # disable dtparam
+                    return self.comment(entries[key]["group"])
                 else:
-                    #entry already enabled
+                    # entry already enabled
                     return True
 
         else:
-            #entry does not exist yet
+            # entry does not exist yet
             if disable:
-                #do nothing
+                # do nothing
                 return True
             else:
-                #add new dtparam entry
-                return self.add_lines([u'%s=%s' % (self.KEY_DTPARAM, key)])
+                # add new dtparam entry
+                return self.add_lines(["%s=%s" % (self.KEY_DTPARAM, key)])
 
     def is_spi_enabled(self):
         """
@@ -343,5 +340,3 @@ class ConfigTxt(Config):
         Disable i2s-mmap support
         """
         return self.__enable_dtoverlay(self.DTOVERLAY_I2S_MMAP, True)
-
-

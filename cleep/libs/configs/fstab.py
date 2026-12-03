@@ -2,10 +2,11 @@
 # -*- coding: utf-8 -*-
 
 import re
-from cleep.libs.configs.config import Config
-from cleep.libs.commands.blkid import Blkid
-from cleep.libs.internals.console import Console
+
 from cleep.exception import MissingParameter
+from cleep.libs.commands.blkid import Blkid
+from cleep.libs.configs.config import Config
+from cleep.libs.internals.console import Console
 
 
 class Fstab(Config):
@@ -126,9 +127,7 @@ class Fstab(Config):
                             mounttype = groups[2]
                             options = groups[3]
                             local = True
-                        elif (
-                            sub_groups[0][1].isdigit() and sub_groups[1] == ":"
-                        ) or sub_groups[1] == ":":
+                        elif (sub_groups[0][1].isdigit() and sub_groups[1] == ":") or sub_groups[1] == ":":
                             # ip or hostname
                             device = sub_group
                             uuid = None

@@ -1,11 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.tests.lib import TestLib
-import os
-import unittest
 import logging
+import os
 import time
+import unittest
 from threading import Event
 from unittest.mock import Mock, patch
 
@@ -19,6 +18,7 @@ from cleep.libs.internals.resource_catalog import (
 )
 from cleep.libs.internals.taskfactory import TaskFactory
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -29,9 +29,7 @@ class SyncTaskFactory:
     def __init__(self):
         self.timers = []
 
-    def create_task(
-        self, interval, task, task_args=None, task_kwargs=None, end_callback=None
-    ):
+    def create_task(self, interval, task, task_args=None, task_kwargs=None, end_callback=None):
         task_args = task_args or []
         task_kwargs = task_kwargs or {}
         mock = Mock()
@@ -84,18 +82,10 @@ class CriticalResourcesTests(unittest.TestCase):
 
     def _handlers(self, module):
         return {
-            "on_granted": lambda session: self.events.append(
-                ("granted", module, session)
-            ),
-            "on_revoke_requested": lambda session: self.events.append(
-                ("revoke_requested", module, session)
-            ),
-            "on_revoked": lambda session, forced=False: self.events.append(
-                ("revoked", module, session, forced)
-            ),
-            "on_denied": lambda session, reason="": self.events.append(
-                ("denied", module, session, reason)
-            ),
+            "on_granted": lambda session: self.events.append(("granted", module, session)),
+            "on_revoke_requested": lambda session: self.events.append(("revoke_requested", module, session)),
+            "on_revoked": lambda session, forced=False: self.events.append(("revoked", module, session, forced)),
+            "on_denied": lambda session, reason="": self.events.append(("denied", module, session, reason)),
         }
 
     def test_catalogue_loaded(self):
@@ -112,9 +102,7 @@ class CriticalResourcesTests(unittest.TestCase):
 
     def test_register_unknown_resource(self):
         with self.assertRaises(Exception) as cm:
-            self.c.register(
-                "player", self._handlers("player"), permanent_resources=("nope",)
-            )
+            self.c.register("player", self._handlers("player"), permanent_resources=("nope",))
         self.assertIn("does not exists", str(cm.exception))
 
     def test_register_invalid_handlers(self):
@@ -122,9 +110,7 @@ class CriticalResourcesTests(unittest.TestCase):
             self.c.register("player", {"on_granted": None})
 
     def test_permanent_exclusive_first_wins(self):
-        self.c.register(
-            "mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,)
-        )
+        self.c.register("mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,))
         self.assertTrue(self.c.is_resource_permanently_acquired(AUDIO_CAPTURE))
         with self.assertRaises(Exception) as cm:
             self.c.register(
@@ -135,9 +121,7 @@ class CriticalResourcesTests(unittest.TestCase):
         self.assertIn("already has permanent module", str(cm.exception))
         self.assertIn("first registered wins", str(cm.exception))
         # First claimant still permanent; second never registered handlers
-        self.assertEqual(
-            self.c.resources[AUDIO_CAPTURE]["reclaim_module"], "mic"
-        )
+        self.assertEqual(self.c.resources[AUDIO_CAPTURE]["reclaim_module"], "mic")
         self.assertNotIn("other", self.c.handlers)
 
     def test_waiter_then_release(self):
@@ -148,9 +132,7 @@ class CriticalResourcesTests(unittest.TestCase):
         self.c.acquire(s1)
         self.c.acquire(s2)
         self.assertEqual(self.c.resources[AUDIO_PLAYBACK]["holder"], "a")
-        self.assertTrue(
-            any(e[0] == "revoke_requested" and e[1] == "a" for e in self.events)
-        )
+        self.assertTrue(any(e[0] == "revoke_requested" and e[1] == "a" for e in self.events))
         self.c.release(s1)
         self.assertEqual(self.c.resources[AUDIO_PLAYBACK]["holder"], "b")
         grants = [e for e in self.events if e[0] == "granted"]
@@ -159,12 +141,8 @@ class CriticalResourcesTests(unittest.TestCase):
     def test_deny_higher_priority(self):
         self.c.register("high", self._handlers("high"))
         self.c.register("low", self._handlers("low"))
-        s_high = make_session(
-            "high", AUDIO_PLAYBACK, priority=ResourcePriority.HIGH
-        )
-        s_low = make_session(
-            "low", AUDIO_PLAYBACK, priority=ResourcePriority.NORMAL
-        )
+        s_high = make_session("high", AUDIO_PLAYBACK, priority=ResourcePriority.HIGH)
+        s_low = make_session("low", AUDIO_PLAYBACK, priority=ResourcePriority.NORMAL)
         self.c.acquire(s_high)
         self.c.acquire(s_low)
         denied = [e for e in self.events if e[0] == "denied"]
@@ -211,9 +189,7 @@ class CriticalResourcesTests(unittest.TestCase):
         )
         self.assertEqual(self.c.resources[AUDIO_PLAYBACK]["holder"], "player")
         self.c.register("voice", self._handlers("voice"))
-        voice = make_session(
-            "voice", AUDIO_PLAYBACK, priority=ResourcePriority.HIGH
-        )
+        voice = make_session("voice", AUDIO_PLAYBACK, priority=ResourcePriority.HIGH)
         self.c.acquire(voice)
         # steal so voice gets it
         self.tf.timers[-1].fire()
@@ -243,9 +219,7 @@ class CriticalResourcesTests(unittest.TestCase):
     def test_legacy_register_acquire_release(self):
         acquired = []
         need = []
-        self.c.register_resource(
-            "test", AUDIO_PLAYBACK, acquired.append, need.append, False
-        )
+        self.c.register_resource("test", AUDIO_PLAYBACK, acquired.append, need.append, False)
         self.c.acquire_resource("test", AUDIO_PLAYBACK)
         self.assertEqual(self.c.resources[AUDIO_PLAYBACK]["holder"], "test")
         self.assertEqual(acquired, [AUDIO_PLAYBACK])
@@ -253,13 +227,9 @@ class CriticalResourcesTests(unittest.TestCase):
         self.assertIsNone(self.c.resources[AUDIO_PLAYBACK]["holder"])
 
     def test_legacy_permanent_conflict(self):
-        self.c.register_resource(
-            "test1", AUDIO_CAPTURE, Mock(), Mock(), True
-        )
+        self.c.register_resource("test1", AUDIO_CAPTURE, Mock(), Mock(), True)
         with self.assertRaises(Exception):
-            self.c.register_resource(
-                "test2", AUDIO_CAPTURE, Mock(), Mock(), True
-            )
+            self.c.register_resource("test2", AUDIO_CAPTURE, Mock(), Mock(), True)
 
     def test_legacy_acquire_unknown(self):
         self.c.register_resource("test", AUDIO_PLAYBACK, Mock(), Mock())
@@ -292,6 +262,7 @@ class CriticalResourcesTests(unittest.TestCase):
                 "on_denied": Mock(),
             },
         )
+
         # SyncTaskFactory runs inline — exception is caught in _dispatch
         # Override create_task to raise on start
         def bad_create_task(interval, task, task_args=None, task_kwargs=None, end_callback=None):
@@ -360,19 +331,13 @@ class CriticalResourcesTests(unittest.TestCase):
         self.assertIsNone(self.c._find_holder_session("a", None))
 
     def test_register_reclaim_resources_alias(self):
-        self.c.register(
-            "mic", self._handlers("mic"), reclaim_resources=[AUDIO_CAPTURE]
-        )
+        self.c.register("mic", self._handlers("mic"), reclaim_resources=[AUDIO_CAPTURE])
         self.assertTrue(self.c.is_resource_permanently_acquired(AUDIO_CAPTURE))
         self.assertEqual(self.c.resources[AUDIO_CAPTURE]["holder"], "mic")
 
     def test_register_permanent_same_module_twice(self):
-        self.c.register(
-            "mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,)
-        )
-        self.c.register(
-            "mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,)
-        )
+        self.c.register("mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,))
+        self.c.register("mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,))
         self.assertEqual(self.c.resources[AUDIO_CAPTURE]["reclaim_module"], "mic")
 
     def test_get_status_with_waiter(self):
@@ -485,9 +450,7 @@ class CriticalResourcesTests(unittest.TestCase):
 
     def test_legacy_register_permanent(self):
         acquired = Mock()
-        self.c.register_resource(
-            "test", AUDIO_CAPTURE, acquired, Mock(), permanent=True
-        )
+        self.c.register_resource("test", AUDIO_CAPTURE, acquired, Mock(), permanent=True)
         acquired.assert_called_with(AUDIO_CAPTURE)
         self.assertTrue(self.c.is_resource_permanently_acquired(AUDIO_CAPTURE))
         # same module can re-register permanent

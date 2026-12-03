@@ -2,14 +2,15 @@
 # -*- coding: utf-8 -*-
 """Functional tests: Iw ↔ /sbin/iw (real binary)."""
 
-import unittest
 import logging
+import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.iw import Iw
 from cleep.libs.tests.contracts import assert_iw_adapter
 from cleep.libs.tests.functional_helpers import setup_functional
+from cleep.libs.tests.lib import TestLib
 
 
 @pytest.mark.functional

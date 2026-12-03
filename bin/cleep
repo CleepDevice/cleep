@@ -5,33 +5,36 @@
 from gevent import monkey
 
 monkey.patch_all()
-import os
-import json
-import sys
 import getopt
+import importlib
+import json
 import logging
+import os
+import sys
+import time
 from logging.config import dictConfig
 from threading import Event, Timer, enumerate
-from cleep import rpcserver, bus
-from cleep.libs.internals.eventsbroker import EventsBroker
-from cleep.libs.internals.profileformattersbroker import ProfileFormattersBroker
+
+from bottle import __version__ as bottle_version
+from gevent import __version__ as gevent_version
+from greenlet import __version__ as greenlet_version
+from passlib import __version__ as passlib_version
+from requests import __version__ as requests_version
+
+import cleep.libs.internals.tools as tools
+from cleep import __version__ as VERSION
+from cleep import bus
+from cleep import inventory as cleep_inventory
+from cleep import rpcserver
+from cleep.common import CORE_MODULES, ExecutionStep
 from cleep.libs.configs.cleepconf import CleepConf
 from cleep.libs.internals.cleepfilesystem import CleepFilesystem
-from cleep.libs.internals.taskfactory import TaskFactory
-import importlib
-from cleep import __version__ as VERSION
 from cleep.libs.internals.crashreport import CrashReport
 from cleep.libs.internals.criticalresources import CriticalResources
 from cleep.libs.internals.drivers import Drivers
-import cleep.libs.internals.tools as tools
-from cleep.common import ExecutionStep, CORE_MODULES
-from cleep import inventory as cleep_inventory
-from bottle import __version__ as bottle_version
-from gevent import __version__ as gevent_version
-from passlib import __version__ as passlib_version
-from greenlet import __version__ as greenlet_version
-from requests import __version__ as requests_version
-import time
+from cleep.libs.internals.eventsbroker import EventsBroker
+from cleep.libs.internals.profileformattersbroker import ProfileFormattersBroker
+from cleep.libs.internals.taskfactory import TaskFactory
 
 LOG_FILE = "/var/log/cleep.log"
 LOG_SETTINGS = {
@@ -56,11 +59,7 @@ LOG_SETTINGS = {
             "encoding": "utf-8",
         },
     },
-    "formatters": {
-        "detailed": {
-            "format": "%(asctime)s %(name)-12s[%(filename)s:%(lineno)d] %(levelname)-5s : %(message)s"
-        }
-    },
+    "formatters": {"detailed": {"format": "%(asctime)s %(name)-12s[%(filename)s:%(lineno)d] %(levelname)-5s : %(message)s"}},
 }
 ACTION_TIMEOUT = 8.0
 CLEEP_INSTALLED_MODULES_PATH = "/opt/cleep/modules"
@@ -78,20 +77,12 @@ def usage():
     print(
         "Cleep usage: cleep [-d <app names>|--debug=<app names>] [-D|--debugcore] [-t|--trace] [-s|--stdout] [-N|--noro] [-r|--dryrun] [-h|--help]"
     )
-    print(
-        ' -d|--debug        : enable debug for specified application names (coma separated: "network,system")'
-    )
+    print(' -d|--debug        : enable debug for specified application names (coma separated: "network,system")')
     print(" -D|--debugcore    : enable debug for Cleep core")
-    print(
-        " -t|--trace        : enable debug for everything (all modules, all libraries...)"
-    )
+    print(" -t|--trace        : enable debug for everything (all modules, all libraries...)")
     print(" -s|--stdout       : dump log in console instead of log file")
-    print(
-        " -r|--dryrun       : dry run makes Cleep starts and stops returning exit code that reflects app loading status"
-    )
-    print(
-        " -N|--noro         : disable completely readonly (so filesystem will always be writable)"
-    )
+    print(" -r|--dryrun       : dry run makes Cleep starts and stops returning exit code that reflects app loading status")
+    print(" -N|--noro         : disable completely readonly (so filesystem will always be writable)")
     print(" -h|--help         : this help")
 
 
@@ -141,9 +132,7 @@ def load_crash_report(debug, disabled):
         logger.error("No Sentry DSN found, crash report will be disabled")
         disabled = True
 
-    return CrashReport(
-        sentry_dsn, "CleepDevice", VERSION, libs_version, debug, disabled
-    )
+    return CrashReport(sentry_dsn, "CleepDevice", VERSION, libs_version, debug, disabled)
 
 
 def get_bootstrap_objects(
@@ -250,10 +239,7 @@ def stop_cleep(debug_core, rpc_server, inventory, internal_bus, app_stop_event):
         time.sleep(4.0)
         (logger or logging).info("=" * 10 + "THREADS" + "=" * 10)
         for thread in enumerate():
-            logger.info(
-                "- %s: daemon=%s alive=%s"
-                % (thread.name, thread.daemon, thread.is_alive())
-            )
+            logger.info("- %s: daemon=%s alive=%s" % (thread.name, thread.daemon, thread.is_alive()))
         (logger or logging).info("=" * 20)
 
 
@@ -270,6 +256,7 @@ def generate_app_documentation(app_name):
     Generate application documentation (--cidoc command line flag)
     """
     import warnings
+
     import requests
 
     warnings.simplefilter("ignore")
@@ -298,6 +285,7 @@ def check_app_documentation(app_name):
     Check application documentation (--cicheckdoc command line flag)
     """
     import warnings
+
     import requests
 
     warnings.simplefilter("ignore")
@@ -331,9 +319,7 @@ def get_rpc_config(config, force_http):
 
     logger.debug("cleep.conf: %s", config)
     if ssl_enabled and (not os.path.exists(ssl_cert) or not os.path.exists(ssl_key)):
-        logger.error(
-            "Invalid path for key or cert file specified in config. Fallback to HTTP"
-        )
+        logger.error("Invalid path for key or cert file specified in config. Fallback to HTTP")
         ssl_enabled = False
 
     return {
@@ -358,9 +344,7 @@ def symlink_modules(cleep_filesystem):
     cleep_modules_path = os.path.join(os.path.dirname(rpcserver.__file__), "modules")
     if os.path.exists(cleep_modules_path) and not os.path.islink(cleep_modules_path):
         # backup existing modules dir that should not exist
-        cleep_modules_path_backup = os.path.join(
-            os.path.dirname(rpcserver.__file__), "modules.backup"
-        )
+        cleep_modules_path_backup = os.path.join(os.path.dirname(rpcserver.__file__), "modules.backup")
         if os.path.exists(cleep_modules_path_backup):
             cleep_filesystem.rmdir(cleep_modules_path_backup)
         cleep_filesystem.move(cleep_modules_path, cleep_modules_path_backup)
@@ -374,13 +358,9 @@ def execute_command_action(options):
     """
     action_timer = None
     if options.get("ci_generate_doc"):
-        action_timer = Timer(
-            ACTION_TIMEOUT, generate_app_documentation, [ci_doc_app_name]
-        )
+        action_timer = Timer(ACTION_TIMEOUT, generate_app_documentation, [ci_doc_app_name])
     elif options.get("ci_check_doc"):
-        action_timer = Timer(
-            ACTION_TIMEOUT, check_app_documentation, [ci_check_doc_app_name]
-        )
+        action_timer = Timer(ACTION_TIMEOUT, check_app_documentation, [ci_check_doc_app_name])
     elif options.get("dry_run"):
         action_timer = Timer(ACTION_TIMEOUT, dry_run)
 
@@ -481,9 +461,7 @@ if __name__ == "__main__":
         if cleep_filesystem.is_readonly_fs:
             logger.info("Cleep is running on read-only feature enabled filesystem")
         if not readonly_enabled:
-            logger.info(
-                "Filesystem readonly protection is disabled completely by application!"
-            )
+            logger.info("Filesystem readonly protection is disabled completely by application!")
             cleep_filesystem.enable_write()
 
         # load and check config file
@@ -497,12 +475,8 @@ if __name__ == "__main__":
             trace_enabled = True
         if config["debug"]["debug_core"]:
             debug_core = True
-        if config["debug"]["debug_modules"] and isinstance(
-            config["debug"]["debug_modules"], list
-        ):
-            debug_modules = list(
-                set(config["debug"]["debug_modules"]) | set(debug_modules)
-            )
+        if config["debug"]["debug_modules"] and isinstance(config["debug"]["debug_modules"], list):
+            debug_modules = list(set(config["debug"]["debug_modules"]) | set(debug_modules))
         if debug_core:
             # enable debug on cleep bin if debug system is enabled
             logger.setLevel(logging.DEBUG)
@@ -515,9 +489,7 @@ if __name__ == "__main__":
         elif "developer" in config["general"]["modules"]:
             # disable crash report if developer module installed
             disable_crash_report = True
-        crash_report = load_crash_report(
-            trace_enabled or debug_core, disable_crash_report
-        )
+        crash_report = load_crash_report(trace_enabled or debug_core, disable_crash_report)
         if not crash_report.is_enabled():
             logger.info("Crash report disabled")
         cleep_filesystem.set_crash_report(crash_report)
@@ -574,9 +546,7 @@ if __name__ == "__main__":
         if do_dry_run and not startup_succeed:
             raise Exception("Cleep starts with errors. Stop here")
         logger.info("Inventory is ready and all applications are loaded")
-        logger.info(
-            'External bus is handled by "%s" application' % bootstrap["external_bus"]
-        )
+        logger.info('External bus is handled by "%s" application' % bootstrap["external_bus"])
 
         # unlock bus then open app-dependent RPC
         logger.info("Cleep running...")

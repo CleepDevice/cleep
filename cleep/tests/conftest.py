@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Core test fixtures and markers."""
+
 import warnings
 
 import pytest

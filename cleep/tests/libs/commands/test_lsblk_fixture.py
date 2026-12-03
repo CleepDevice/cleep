@@ -19,9 +19,7 @@ class LsblkFixtureTests(unittest.TestCase):
     def setUp(self):
         TestLib()
         self.l = Lsblk()
-        self.l.command = Mock(
-            return_value=command_result(load_commands_fixture_lines("lsblk.txt"))
-        )
+        self.l.command = Mock(return_value=command_result(load_commands_fixture_lines("lsblk.txt")))
 
     def test_get_devices_infos_contract(self):
         infos = self.l.get_devices_infos()

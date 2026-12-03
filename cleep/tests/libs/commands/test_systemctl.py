@@ -1,18 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import datetime
+import logging
 import os
+import unittest
+from copy import deepcopy
+from datetime import timedelta, timezone
+from unittest.mock import Mock, patch
 
 from cleep.libs.commands.systemctl import Systemctl
+from cleep.libs.tests.common import AnyArg, get_log_level
 from cleep.libs.tests.lib import TestLib
-import unittest
-import logging
-from cleep.libs.tests.common import get_log_level
-from unittest.mock import Mock, patch
-import datetime
-from datetime import timezone, timedelta
-from copy import deepcopy
-from cleep.libs.tests.common import AnyArg
 
 CET = timezone(timedelta(hours=1))
 
@@ -275,9 +274,7 @@ SYSTEMCTL_SHOW_OUTPUT = [
 class SystemctlTests(unittest.TestCase):
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
         self.lib = Systemctl()
 
     def tearDown(self):
@@ -285,12 +282,8 @@ class SystemctlTests(unittest.TestCase):
 
     @patch("cleep.libs.commands.systemctl.datetime")
     def test_get_service_status_active(self, datetime_mock):
-        datetime_mock.now.return_value = datetime.datetime(
-            2025, 3, 11, 14, 9, 35, 0, tzinfo=timezone.utc
-        )
-        self.lib.command = Mock(
-            return_value=self.__make_cmd_resp(stdout=SYSTEMCTL_SHOW_OUTPUT)
-        )
+        datetime_mock.now.return_value = datetime.datetime(2025, 3, 11, 14, 9, 35, 0, tzinfo=timezone.utc)
+        self.lib.command = Mock(return_value=self.__make_cmd_resp(stdout=SYSTEMCTL_SHOW_OUTPUT))
 
         result = self.lib.get_service_status("service")
         logging.debug("Result: %s", result)
@@ -313,15 +306,11 @@ class SystemctlTests(unittest.TestCase):
 
     @patch("cleep.libs.commands.systemctl.datetime")
     def test_get_service_status_inactive(self, datetime_mock):
-        datetime_mock.now.return_value = datetime.datetime(
-            2025, 3, 11, 14, 9, 35, 0, tzinfo=timezone.utc
-        )
+        datetime_mock.now.return_value = datetime.datetime(2025, 3, 11, 14, 9, 35, 0, tzinfo=timezone.utc)
         systemctl_show_output = deepcopy(SYSTEMCTL_SHOW_OUTPUT)
         systemctl_show_output[194] = "ActiveState=inactive"
         systemctl_show_output[196] = "SubState=dead"
-        self.lib.command = Mock(
-            return_value=self.__make_cmd_resp(stdout=systemctl_show_output)
-        )
+        self.lib.command = Mock(return_value=self.__make_cmd_resp(stdout=systemctl_show_output))
 
         result = self.lib.get_service_status("service")
         logging.debug("Result: %s", result)
@@ -399,9 +388,7 @@ class SystemctlTests(unittest.TestCase):
         self.lib.command.assert_called_with([AnyArg(), "restart", "service"])
 
     def test_get_service_logs(self):
-        self.lib.command = Mock(
-            return_value=self.__make_cmd_resp(stdout=JOURNALCTL_OUTPUT)
-        )
+        self.lib.command = Mock(return_value=self.__make_cmd_resp(stdout=JOURNALCTL_OUTPUT))
 
         result = self.lib.get_service_logs("service", minutes=10, lines=5, errors=True)
         logging.debug("Result: %s", result)
@@ -457,9 +444,7 @@ class SystemctlTests(unittest.TestCase):
         )
 
     def test_get_service_logs_command_failed(self):
-        self.lib.command = Mock(
-            return_value=self.__make_cmd_resp(returncode=1)
-        )
+        self.lib.command = Mock(return_value=self.__make_cmd_resp(returncode=1))
 
         result = self.lib.get_service_logs("service", minutes=10, lines=5, errors=True)
         logging.debug("Result: %s", result)
@@ -467,9 +452,7 @@ class SystemctlTests(unittest.TestCase):
         self.assertIsNone(result)
 
     def test_get_service_logs_invalid_stdout(self):
-        self.lib.command = Mock(
-            return_value=self.__make_cmd_resp(stdout=["hello world"])
-        )
+        self.lib.command = Mock(return_value=self.__make_cmd_resp(stdout=["hello world"]))
 
         result = self.lib.get_service_logs("service", minutes=10, lines=5, errors=True)
         logging.debug("Result: %s", result)
@@ -501,9 +484,7 @@ class SystemctlTests(unittest.TestCase):
 
         self.assertDictEqual(result, {})
 
-    def __make_cmd_resp(
-        self, stdout=[], returncode=0, stderr=[], error=False, killed=False
-    ):
+    def __make_cmd_resp(self, stdout=[], returncode=0, stderr=[], error=False, killed=False):
         return {
             "returncode": returncode,
             "stdout": stdout,

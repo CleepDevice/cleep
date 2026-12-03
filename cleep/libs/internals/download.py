@@ -1,14 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*
 
-import logging
-import uuid
-import os
-import hashlib
-import tempfile
 import base64
+import hashlib
 import io
+import logging
+import os
+import tempfile
+import uuid
+
 import requests
+
 from cleep.libs.internals.task import Task
 
 
@@ -51,9 +53,7 @@ class Download:
         self.__end_callback = None
         self.__download_task = None
         self.download_path = None
-        self.headers = {
-            "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:57.0) Gecko/20100101 Firefox/57.0"
-        }
+        self.headers = {"User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:57.0) Gecko/20100101 Firefox/57.0"}
 
     def add_auth_token(self, token):
         """
@@ -85,31 +85,21 @@ class Download:
                 self.logger.trace('Purge found file "%s"', download)
                 # delete temp files
                 if os.path.basename(download).startswith(self.DOWNLOAD_FILE_PREFIX):
-                    self.logger.debug(
-                        "Purge existing downloaded temp file: %s", download
-                    )
+                    self.logger.debug("Purge existing downloaded temp file: %s", download)
                     try:
                         if self.cleep_filesystem:
-                            self.cleep_filesystem.rm(
-                                os.path.join(self.temp_dir, download)
-                            )
+                            self.cleep_filesystem.rm(os.path.join(self.temp_dir, download))
                         else:
                             os.remove(os.path.join(self.temp_dir, download))
                     except Exception:
                         self.logger.exception("Unable to purge downloaded file:")
 
                 # delete cached files
-                elif force_all and os.path.basename(download).startswith(
-                    self.CACHED_FILE_PREFIX
-                ):
-                    self.logger.debug(
-                        "Purge existing downloaded cached file: %s", download
-                    )
+                elif force_all and os.path.basename(download).startswith(self.CACHED_FILE_PREFIX):
+                    self.logger.debug("Purge existing downloaded cached file: %s", download)
                     try:
                         if self.cleep_filesystem:
-                            self.cleep_filesystem.rm(
-                                os.path.join(self.temp_dir, download)
-                            )
+                            self.cleep_filesystem.rm(os.path.join(self.temp_dir, download))
                         else:
                             os.remove(os.path.join(self.temp_dir, download))
                     except Exception:
@@ -139,9 +129,7 @@ class Download:
             for download in downloads:
                 if os.path.basename(download).startswith(self.CACHED_FILE_PREFIX):
                     filepath = os.path.join(self.temp_dir, download)
-                    filename = os.path.basename(download).replace(
-                        self.CACHED_FILE_PREFIX, ""
-                    )
+                    filename = os.path.basename(download).replace(self.CACHED_FILE_PREFIX, "")
                     filename = base64.b64decode(filename).decode("utf-8")
                     cached.append(
                         {
@@ -186,7 +174,7 @@ class Download:
         sha1 = hashlib.sha1()
         if self.cleep_filesystem:
             fdesc = self.cleep_filesystem.open(file_path, "rb")
-        else: # pragma: no cover
+        else:  # pragma: no cover
             fdesc = io.open(file_path, "rb")
         while True:
             buf = fdesc.read(1024)
@@ -210,7 +198,7 @@ class Download:
         sha256 = hashlib.sha256()
         if self.cleep_filesystem:
             fdesc = self.cleep_filesystem.open(file_path, "rb")
-        else: # pragma: no cover
+        else:  # pragma: no cover
             fdesc = io.open(file_path, "rb")
         while True:
             buf = fdesc.read(1024)
@@ -234,7 +222,7 @@ class Download:
         md5 = hashlib.md5()
         if self.cleep_filesystem:
             fdesc = self.cleep_filesystem.open(file_path, "rb")
-        else: # pragma: no cover
+        else:  # pragma: no cover
             fdesc = io.open(file_path, "rb")
         while True:
             buf = fdesc.read(1024)
@@ -391,9 +379,7 @@ class Download:
 
         # prepare filename
         download_uuid = str(uuid.uuid4())
-        self.download_path = os.path.join(
-            self.temp_dir, f"{self.TMP_FILE_PREFIX}_{download_uuid}"
-        )
+        self.download_path = os.path.join(self.temp_dir, f"{self.TMP_FILE_PREFIX}_{download_uuid}")
         self.logger.debug('File will be saved to "%s"', self.download_path)
         download_fd = None
 
@@ -401,12 +387,8 @@ class Download:
         if cache_filename:
             cached_file = self.is_file_cached(cache_filename)
             if cached_file:
-                self.__send_download_status(
-                    self.STATUS_CACHED, os.path.getsize(cached_file["filepath"]), 100
-                )
-                return self.__send_download_end(
-                    self.STATUS_DONE, cached_file["filepath"]
-                )
+                self.__send_download_status(self.STATUS_CACHED, os.path.getsize(cached_file["filepath"]), 100)
+                return self.__send_download_end(self.STATUS_DONE, cached_file["filepath"])
 
         # prepare download
         try:
@@ -428,11 +410,7 @@ class Download:
                 # get file size
                 self.logger.trace("Headers: %s", download.headers)
                 file_size = int(f"{download.headers.get('content-length', '0')}")
-                downloading_status = (
-                    self.STATUS_DOWNLOADING_NOSIZE
-                    if file_size == 0
-                    else self.STATUS_DOWNLOADING
-                )
+                downloading_status = self.STATUS_DOWNLOADING_NOSIZE if file_size == 0 else self.STATUS_DOWNLOADING
                 self.__send_download_status(downloading_status, 0, 0)
                 self.logger.debug("Size to download: %d bytes", file_size)
 
@@ -459,14 +437,10 @@ class Download:
                     if file_size != 0:
                         percent = int(float(downloaded_size) / float(file_size) * 100.0)
                         percent = percent if percent <= 100 else 100
-                        self.__send_download_status(
-                            downloading_status, downloaded_size, percent
-                        )
+                        self.__send_download_status(downloading_status, downloaded_size, percent)
                         if not percent % 5 and last_percent != percent:
                             last_percent = percent
-                            self.logger.debug(
-                                "Downloading %s %d%%", self.download_path, percent
-                            )
+                            self.logger.debug("Downloading %s %d%%", self.download_path, percent)
 
             # download terminated
             self.logger.debug("Download terminated")
@@ -507,9 +481,7 @@ class Download:
         elif check_sha256:
             checksum_computed = self.generate_sha256(self.download_path)
             checksum_provided = check_sha256
-            self.logger.trace(
-                "SHA256 for %s: %s", self.download_path, checksum_computed
-            )
+            self.logger.trace("SHA256 for %s: %s", self.download_path, checksum_computed)
         elif check_md5:
             checksum_computed = self.generate_md5(self.download_path)
             checksum_provided = check_md5
@@ -532,16 +504,10 @@ class Download:
 
         # rename file
         if not cache_filename:
-            new_download_path = os.path.join(
-                self.temp_dir, f"{self.DOWNLOAD_FILE_PREFIX}_{download_uuid}"
-            )
+            new_download_path = os.path.join(self.temp_dir, f"{self.DOWNLOAD_FILE_PREFIX}_{download_uuid}")
         else:
-            hashname = base64.urlsafe_b64encode(cache_filename.encode("utf-8")).decode(
-                "utf-8"
-            )
-            new_download_path = os.path.join(
-                self.temp_dir, f"{self.CACHED_FILE_PREFIX}_{hashname}"
-            )
+            hashname = base64.urlsafe_b64encode(cache_filename.encode("utf-8")).decode("utf-8")
+            new_download_path = os.path.join(self.temp_dir, f"{self.CACHED_FILE_PREFIX}_{hashname}")
         try:
             self.logger.trace(
                 'Rename downloaded file "%s" to "%s"',

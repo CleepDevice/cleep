@@ -1,14 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.exception import InvalidParameter, MissingParameter, CommandError
-from cleep.libs.configs.config import Config
-from cleep.libs.internals.console import Console
+import io
 import logging
 import os
 import re
-import io
 import time
+
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
+from cleep.libs.configs.config import Config
+from cleep.libs.internals.console import Console
+
 
 class WpaSupplicantConf(Config):
     """
@@ -21,26 +23,26 @@ class WpaSupplicantConf(Config):
         https://w1.fi/cgit/hostap/plain/wpa_supplicant/wpa_supplicant.conf
     """
 
-    DEFAULT_CONF = '/etc/wpa_supplicant/wpa_supplicant.conf'
+    DEFAULT_CONF = "/etc/wpa_supplicant/wpa_supplicant.conf"
     CONF = DEFAULT_CONF
-    WPASUPPLICANT_DIR = '/etc/wpa_supplicant'
+    WPASUPPLICANT_DIR = "/etc/wpa_supplicant"
 
-    ENCRYPTION_TYPE_WPA = 'wpa'
-    ENCRYPTION_TYPE_WPA2 = 'wpa2'
-    ENCRYPTION_TYPE_WEP = 'wep'
-    ENCRYPTION_TYPE_UNSECURED = 'unsecured'
-    ENCRYPTION_TYPE_UNKNOWN = 'unknown'
+    ENCRYPTION_TYPE_WPA = "wpa"
+    ENCRYPTION_TYPE_WPA2 = "wpa2"
+    ENCRYPTION_TYPE_WEP = "wep"
+    ENCRYPTION_TYPE_UNSECURED = "unsecured"
+    ENCRYPTION_TYPE_UNKNOWN = "unknown"
     ENCRYPTION_TYPES = [
         ENCRYPTION_TYPE_WPA,
         ENCRYPTION_TYPE_WPA2,
         ENCRYPTION_TYPE_WEP,
         ENCRYPTION_TYPE_UNSECURED,
-        ENCRYPTION_TYPE_UNKNOWN
+        ENCRYPTION_TYPE_UNKNOWN,
     ]
 
-    COUNTRIES_ISO3166 = '/usr/share/zoneinfo/iso3166.tab'
+    COUNTRIES_ISO3166 = "/usr/share/zoneinfo/iso3166.tab"
 
-    DEFAULT_CONTENT = 'ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev\nupdate_config=1\n'
+    DEFAULT_CONTENT = "ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev\nupdate_config=1\n"
 
     def __init__(self, cleep_filesystem, backup=True):
         """
@@ -75,7 +77,7 @@ class WpaSupplicantConf(Config):
         self.logger.trace('Opening countries file "%s"' % self.COUNTRIES_ISO3166)
         if os.path.exists(self.COUNTRIES_ISO3166):
             lines = self.cleep_filesystem.read_data(self.COUNTRIES_ISO3166)
-            self.logger.trace('COUNTRIES_ISO3166 contains %s lines' % len(lines))
+            self.logger.trace("COUNTRIES_ISO3166 contains %s lines" % len(lines))
 
             if not lines:
                 self.logger.error('Unable to get countries, countries file "%s" is empty')
@@ -84,9 +86,9 @@ class WpaSupplicantConf(Config):
 
             self.__country_codes = {}
             for line in lines:
-                if line.startswith('#'):
+                if line.startswith("#"):
                     continue
-                (code, country) = line.split(None, 1)
+                code, country = line.split(None, 1)
                 self.__country_codes[country.strip().lower()] = code
 
         else:
@@ -94,7 +96,7 @@ class WpaSupplicantConf(Config):
             self.logger.warning('Unable to get countries, countries file "%s" was not found' % self.COUNTRIES_ISO3166)
             self.__country_codes = {}
 
-        self.logger.trace('Found country codes: %s' % self.__country_codes)
+        self.logger.trace("Found country codes: %s" % self.__country_codes)
 
     def save_default_config(self, interface=None):
         """
@@ -107,8 +109,8 @@ class WpaSupplicantConf(Config):
         Returns:
             bool: True if config file written successfully
         """
-        interface_prefix = '-%s' % interface if interface else ''
-        path = os.path.join(WpaSupplicantConf.WPASUPPLICANT_DIR, 'wpa_supplicant%s.conf' % interface_prefix)
+        interface_prefix = "-%s" % interface if interface else ""
+        path = os.path.join(WpaSupplicantConf.WPASUPPLICANT_DIR, "wpa_supplicant%s.conf" % interface_prefix)
         self.logger.info('Create default wpa_supplicant config "%s" for interface "%s"' % (path, interface))
 
         return self.cleep_filesystem.write_data(path, WpaSupplicantConf.DEFAULT_CONTENT)
@@ -123,8 +125,8 @@ class WpaSupplicantConf(Config):
         Returns:
             bool: True if wpa supplicant config file exists
         """
-        interface_prefix = '-%s' % interface if interface else ''
-        path = os.path.join(WpaSupplicantConf.WPASUPPLICANT_DIR, 'wpa_supplicant%s.conf' % interface_prefix)
+        interface_prefix = "-%s" % interface if interface else ""
+        path = os.path.join(WpaSupplicantConf.WPASUPPLICANT_DIR, "wpa_supplicant%s.conf" % interface_prefix)
 
         return os.path.exists(path)
 
@@ -140,12 +142,12 @@ class WpaSupplicantConf(Config):
         """
         configs = self.__get_configuration_files()
         if interface is None:
-            interface = 'default'
+            interface = "default"
         if interface not in configs:
             return False
 
         content = self.cleep_filesystem.read_data(configs[interface])
-        return ''.join(content).find('country') >= 0
+        return "".join(content).find("country") >= 0
 
     def set_country(self, country):
         """
@@ -193,17 +195,17 @@ class WpaSupplicantConf(Config):
         # check alpha2 existence
         if alpha2 not in self.__country_codes.values():
             raise Exception('Invalid country code "%s" specified' % alpha2)
-        
+
         # update wpa_supplicant files
         config_files = self.__get_configuration_files()
         # workaround to handle different configuration files in the same Config instance
         for interface in config_files:
             self.CONF = config_files[interface]
-            if self.replace_line('^\s*country\s*=.*$', 'country=%s' % alpha2):
+            if self.replace_line("^\s*country\s*=.*$", "country=%s" % alpha2):
                 self.logger.info('Country code "%s" updated in "%s" file' % (alpha2, self.CONF))
-            elif self.add_lines(['country=%s\n' % alpha2], end=False):
+            elif self.add_lines(["country=%s\n" % alpha2], end=False):
                 self.logger.info('Country code "%s" added in "%s" file' % (alpha2, self.CONF))
-            else: # pragma: no cover
+            else:  # pragma: no cover
                 self.logger.warning('Unable to set country code in wpasupplicant file "%s"' % self.CONF)
         self.__restore_conf()
 
@@ -222,11 +224,11 @@ class WpaSupplicantConf(Config):
 
         for line in lines:
             line = line.strip()
-            if line.startswith('psk='):
-                return line.replace('psk=', '')
+            if line.startswith("psk="):
+                return line.replace("psk=", "")
 
-        self.logger.error('No password generated by wpa_passphrase: %s' % lines)
-        raise Exception('No password generated by wpa_passphrase command')
+        self.logger.error("No password generated by wpa_passphrase: %s" % lines)
+        raise Exception("No password generated by wpa_passphrase command")
 
     def wpa_passphrase(self, network, password):
         """
@@ -243,18 +245,18 @@ class WpaSupplicantConf(Config):
             raise MissingParameter('Parameter "network" is missing')
         if password is None or len(password) == 0:
             raise MissingParameter('Parameter "password" is missing')
-        if len(password)<8 or len(password)>63:
+        if len(password) < 8 or len(password) > 63:
             raise InvalidParameter('Parameter "password" must be 8..63 string length')
 
         c = Console()
         res = c.command('/usr/bin/wpa_passphrase "%s" "%s"' % (network, password))
-        if res['error'] or res['killed']:
-            self.logger.error('Error with wpa_passphrase: %s' % ''.join(res['stderr']))
-            raise Exception('Error with wpa_passphrase: unable to encrypt it')
-        if not ''.join(res['stdout']).startswith('network'):
-            self.logger.error('Error with wpa_passphrase: %s' % ''.join(res['stdout']))
-            raise Exception('Error with wpa_passphrase: invalid command output')
-        output = [line+'\n' for line in res['stdout'] if line.find('#psk=') < 0]
+        if res["error"] or res["killed"]:
+            self.logger.error("Error with wpa_passphrase: %s" % "".join(res["stderr"]))
+            raise Exception("Error with wpa_passphrase: unable to encrypt it")
+        if not "".join(res["stdout"]).startswith("network"):
+            self.logger.error("Error with wpa_passphrase: %s" % "".join(res["stdout"]))
+            raise Exception("Error with wpa_passphrase: invalid command output")
+        output = [line + "\n" for line in res["stdout"] if line.find("#psk=") < 0]
 
         return output
 
@@ -277,20 +279,20 @@ class WpaSupplicantConf(Config):
         for f in os.listdir(self.WPASUPPLICANT_DIR):
             try:
                 fpath = os.path.join(self.WPASUPPLICANT_DIR, f)
-                (conf, ext) = os.path.splitext(f)
-                if os.path.isfile(fpath) and conf == 'wpa_supplicant':
+                conf, ext = os.path.splitext(f)
+                if os.path.isfile(fpath) and conf == "wpa_supplicant":
                     # default config file
-                    configs['default'] = fpath
+                    configs["default"] = fpath
 
-                elif os.path.isfile(fpath) and ext == '.conf' and conf.startswith('wpa_supplicant-'):
+                elif os.path.isfile(fpath) and ext == ".conf" and conf.startswith("wpa_supplicant-"):
                     # get interface
-                    interface = conf.split('-', 1)[1]
+                    interface = conf.split("-", 1)[1]
                     configs[interface] = fpath
 
-            except: # pragma: no cover
-                self.logger.exception('Exception occured during wpa_supplicant config file search:')
+            except:  # pragma: no cover
+                self.logger.exception("Exception occured during wpa_supplicant config file search:")
 
-        self.logger.debug('Found wpa_supplicant config files: %s' % configs)
+        self.logger.debug("Found wpa_supplicant config files: %s" % configs)
         return configs
 
     def __get_configuration(self, config, interface):
@@ -325,7 +327,7 @@ class WpaSupplicantConf(Config):
 
         # parse network={} block:  {((?:[^{}]|(?R))*)}
         # parse inside network block:  \s+(.*?)=(.*?)\s*\R
-        results = self.find(r'network\s*=\s*\{\s*(.*?)\s*\}', re.UNICODE | re.DOTALL)
+        results = self.find(r"network\s*=\s*\{\s*(.*?)\s*\}", re.UNICODE | re.DOTALL)
         for group, groups in results:
             # prepare values
             ssid = None
@@ -335,41 +337,41 @@ class WpaSupplicantConf(Config):
 
             # create new entry
             current_entry = {
-                'group': group, #DO NOT REMOVE IT, field is removed at end of this function
-                'network': None,
-                'password': None,
-                'hidden': False,
-                'encryption': self.ENCRYPTION_TYPE_WPA2, # default encryption to WPA2 even if not specified in wpa_supplicant.conf file
-                'disabled': False
+                "group": group,  # DO NOT REMOVE IT, field is removed at end of this function
+                "network": None,
+                "password": None,
+                "hidden": False,
+                "encryption": self.ENCRYPTION_TYPE_WPA2,  # default encryption to WPA2 even if not specified in wpa_supplicant.conf file
+                "disabled": False,
             }
             entries.append(current_entry)
 
             # fill entry
-            pattern = r'^\s*(\w+)=(.*?)\s*$'
+            pattern = r"^\s*(\w+)=(.*?)\s*$"
             for content in groups:
                 sub_results = self.find_in_string(pattern, content, re.UNICODE | re.MULTILINE)
-                
+
                 # filter none values
                 for sub_group, sub_groups in sub_results:
                     if len(sub_groups) == 2:
-                        if sub_groups[0].startswith('ssid'):
-                            current_entry['network'] = sub_groups[1].replace('"','').replace('\'','')
-                        elif sub_groups[0].startswith('scan_ssid'):
-                            if sub_groups[1] is not None and sub_groups[1].isdigit() and sub_groups[1] == '1':
-                                current_entry['hidden'] = True
-                        elif sub_groups[0].startswith('key_mgmt'):
-                            if sub_groups[1] == 'WPA-PSK':
-                                current_entry['encryption'] = self.ENCRYPTION_TYPE_WPA2
-                            elif sub_groups[1] == 'NONE':
-                                current_entry['encryption'] = self.ENCRYPTION_TYPE_WEP
-                        elif sub_groups[0].startswith('psk'):
-                            current_entry['password'] = sub_groups[1].replace('"','').replace('\'','')
-                        elif sub_groups[0].startswith('wep_key0'):
-                            current_entry['password'] = sub_groups[1].replace('"','').replace('\'','')
-                        elif sub_groups[0].startswith('disabled') and sub_groups[1] == '1':
-                            current_entry['disabled'] = True
+                        if sub_groups[0].startswith("ssid"):
+                            current_entry["network"] = sub_groups[1].replace('"', "").replace("'", "")
+                        elif sub_groups[0].startswith("scan_ssid"):
+                            if sub_groups[1] is not None and sub_groups[1].isdigit() and sub_groups[1] == "1":
+                                current_entry["hidden"] = True
+                        elif sub_groups[0].startswith("key_mgmt"):
+                            if sub_groups[1] == "WPA-PSK":
+                                current_entry["encryption"] = self.ENCRYPTION_TYPE_WPA2
+                            elif sub_groups[1] == "NONE":
+                                current_entry["encryption"] = self.ENCRYPTION_TYPE_WEP
+                        elif sub_groups[0].startswith("psk"):
+                            current_entry["password"] = sub_groups[1].replace('"', "").replace("'", "")
+                        elif sub_groups[0].startswith("wep_key0"):
+                            current_entry["password"] = sub_groups[1].replace('"', "").replace("'", "")
+                        elif sub_groups[0].startswith("disabled") and sub_groups[1] == "1":
+                            current_entry["disabled"] = True
 
-                    else: # pragma: no cover
+                    else:  # pragma: no cover
                         # invalid content, drop this item
                         continue
 
@@ -377,9 +379,9 @@ class WpaSupplicantConf(Config):
         if interface not in self.__groups:
             self.__groups[interface] = {}
         for entry in entries:
-            self.__groups[interface][entry['network']] = entry['group']
-            del entry['group']
-            networks[entry['network']] = entry
+            self.__groups[interface][entry["network"]] = entry["group"]
+            del entry["group"]
+            networks[entry["network"]] = entry
 
         self.__restore_conf()
 
@@ -415,13 +417,13 @@ class WpaSupplicantConf(Config):
 
         # get configurations
         if len(config_files) == 0:
-            self.logger.warning('No wpa_supplicant config file found')
+            self.logger.warning("No wpa_supplicant config file found")
 
         else:
             # parse all configuration files
             for interface in config_files:
                 configs[interface] = self.__get_configuration(config_files[interface], interface)
-        
+
         return configs
 
     def get_configuration(self, network, interface=None):
@@ -446,7 +448,7 @@ class WpaSupplicantConf(Config):
         """
         # get configurations
         configurations = self.get_configurations()
-        self.logger.trace('Configurations: %s' % configurations)
+        self.logger.trace("Configurations: %s" % configurations)
 
         # get configuration of specified interface
         if interface:
@@ -458,12 +460,12 @@ class WpaSupplicantConf(Config):
                 return configurations[interface][network]
 
         else:
-            if 'default' not in configurations:
+            if "default" not in configurations:
                 return None
-            elif network not in configurations['default']:
+            elif network not in configurations["default"]:
                 return None
             else:
-                return configurations['default'][network]
+                return configurations["default"][network]
 
     def delete_network(self, network, interface=None):
         """
@@ -482,7 +484,7 @@ class WpaSupplicantConf(Config):
 
         # check if network exists
         configuration = self.get_configuration(network, interface)
-        self.logger.debug('Found configuration: %s' % configuration)
+        self.logger.debug("Found configuration: %s" % configuration)
         if configuration is None:
             return False
 
@@ -492,10 +494,10 @@ class WpaSupplicantConf(Config):
         # remove network config
         if interface:
             self.CONF = config_files[interface]
-            removed = self.remove(self.__groups[interface][configuration['network']])
+            removed = self.remove(self.__groups[interface][configuration["network"]])
         else:
-            self.CONF = config_files['default']
-            removed = self.remove(self.__groups['default'][configuration['network']])
+            self.CONF = config_files["default"]
+            removed = self.remove(self.__groups["default"][configuration["network"]])
 
         self.__restore_conf()
         return removed
@@ -511,43 +513,40 @@ class WpaSupplicantConf(Config):
         Returns:
             bool: True if network added
         """
-        content = [
-            '\nnetwork={\n',
-            '\tssid="%s"\n' % config['network']
-        ]
+        content = ["\nnetwork={\n", '\tssid="%s"\n' % config["network"]]
 
         # encryption
-        if config['encryption'] in [self.ENCRYPTION_TYPE_WPA, self.ENCRYPTION_TYPE_WPA2]:
+        if config["encryption"] in [self.ENCRYPTION_TYPE_WPA, self.ENCRYPTION_TYPE_WPA2]:
             # WPA/WPA2 security
-            content.append('\tkey_mgmt=WPA-PSK\n')
-            content.append('\tpsk=%s\n' % config['password'])
-        elif config['encryption'] == self.ENCRYPTION_TYPE_WEP:
+            content.append("\tkey_mgmt=WPA-PSK\n")
+            content.append("\tpsk=%s\n" % config["password"])
+        elif config["encryption"] == self.ENCRYPTION_TYPE_WEP:
             # WEP security
-            content.append('\tkey_mgmt=NONE\n')
-            content.append('\twep_key0=%s\n' % config['password'])
-            content.append('\twep_tx_keyidx=0\n')
+            content.append("\tkey_mgmt=NONE\n")
+            content.append("\twep_key0=%s\n" % config["password"])
+            content.append("\twep_tx_keyidx=0\n")
         else:
             # unsecured network
-            content.append('\tkey_mgmt=NONE\n')
+            content.append("\tkey_mgmt=NONE\n")
 
         # hidden network
-        if config['hidden']:
-            content.append('\tscan_ssid=1\n')
+        if config["hidden"]:
+            content.append("\tscan_ssid=1\n")
 
         # disabled network
-        if config['disabled']:
-            content.append('\tdisabled=1\n')
+        if config["disabled"]:
+            content.append("\tdisabled=1\n")
 
-        content.append('}\n')
+        content.append("}\n")
 
-        self.logger.debug('Config to append %s' % content)
+        self.logger.debug("Config to append %s" % content)
         return self.add_lines(content)
 
     def add_network(self, network, encryption, password, hidden=False, interface=None, encrypt_password=True):
         """
         Add new network in config file
         Password is automatically encrypted using wpa_passphrase
-        
+
         Args:
             network (string): network name (ssid)
             encryption (string): network encryption (wpa|wpa2|wep|unsecured)
@@ -568,7 +567,7 @@ class WpaSupplicantConf(Config):
         if encryption is None or len(encryption) == 0:
             raise MissingParameter('Parameter "encryption" is missing')
         if encryption not in self.ENCRYPTION_TYPES:
-            raise InvalidParameter('Parameter "encryption" is invalid (available: %s)' % (','.join(self.ENCRYPTION_TYPES)))
+            raise InvalidParameter('Parameter "encryption" is invalid (available: %s)' % (",".join(self.ENCRYPTION_TYPES)))
         if encryption != self.ENCRYPTION_TYPE_UNSECURED and (password is None or len(password) == 0):
             raise MissingParameter('Parameter "password" is missing')
 
@@ -579,27 +578,30 @@ class WpaSupplicantConf(Config):
         # make sure config file exists for interface
         if not self.has_config(interface):
             self.save_default_config(interface)
-    
+
         # switch configuration file
         configurations = self.__get_configuration_files()
         if interface:
             self.CONF = configurations[interface]
         else:
-            self.CONF = configurations['default']
+            self.CONF = configurations["default"]
 
         # encrypt password if necessary
         if encrypt_password and encryption in [self.ENCRYPTION_TYPE_WPA, self.ENCRYPTION_TYPE_WPA2]:
             password = self.encrypt_password(network, password)
 
         # write new network config
-        added = self.__add_network({
-            'network': network,
-            'encryption': encryption,
-            'password': password,
-            'hidden': hidden,
-            'disabled': False,
-        }, interface)
-    
+        added = self.__add_network(
+            {
+                "network": network,
+                "encryption": encryption,
+                "password": password,
+                "hidden": hidden,
+                "disabled": False,
+            },
+            interface,
+        )
+
         self.__restore_conf()
         return added
 
@@ -630,26 +632,26 @@ class WpaSupplicantConf(Config):
             raise InvalidParameter('Network "%s" is not configured' % network)
 
         # encrypt password if necessary
-        if config['encryption'] == self.ENCRYPTION_TYPE_UNSECURED:
-            self.logger.info('No need to update password on unsecured network')
+        if config["encryption"] == self.ENCRYPTION_TYPE_UNSECURED:
+            self.logger.info("No need to update password on unsecured network")
             return False
-        if config['encryption'] in (self.ENCRYPTION_TYPE_WPA2, self.ENCRYPTION_TYPE_WPA):
-            config['password'] = self.encrypt_password(network, password)
-            self.logger.debug('Encrypt password %s: %s' % (password, config['password']))
+        if config["encryption"] in (self.ENCRYPTION_TYPE_WPA2, self.ENCRYPTION_TYPE_WPA):
+            config["password"] = self.encrypt_password(network, password)
+            self.logger.debug("Encrypt password %s: %s" % (password, config["password"]))
         else:
-            config['password'] = password
+            config["password"] = password
 
         # switch configuration file
         configurations = self.__get_configuration_files()
         if interface:
             self.CONF = configurations[interface]
         else:
-            self.CONF = configurations['default']
+            self.CONF = configurations["default"]
 
         # delete existing entry
         updated = False
         if self.delete_network(network, interface):
-            self.logger.debug('Config deleted')
+            self.logger.debug("Config deleted")
             # and add new updated entry
             updated = self.__add_network(config, interface)
 
@@ -680,7 +682,7 @@ class WpaSupplicantConf(Config):
             return False
 
         # update disabled flag
-        config['disabled'] = disabled
+        config["disabled"] = disabled
 
         # delete existing entry
         if self.delete_network(network, interface):
@@ -720,4 +722,3 @@ class WpaSupplicantConf(Config):
             MissingParameter
         """
         return self.__update_network_disabled_flag(network, True, interface=interface)
-

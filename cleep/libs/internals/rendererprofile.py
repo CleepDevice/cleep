@@ -16,11 +16,7 @@ class RendererProfile:
         Returns printable profile string
         """
         # exclude private members
-        members = {
-            k: v
-            for k, v in self.__dict__.items()
-            if not k.startswith("_") and not callable(k)
-        }
+        members = {k: v for k, v in self.__dict__.items() if not k.startswith("_") and not callable(k)}
         return "%s: %s" % (self.__class__.__name__, members)
 
     def to_dict(self):

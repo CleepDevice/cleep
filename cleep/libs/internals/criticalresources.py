@@ -106,11 +106,7 @@ class CriticalResources:
                 out[name] = {
                     "holder": state["holder"],
                     "holder_session_id": state["holder_session_id"],
-                    "holder_priority": (
-                        int(state["holder_priority"])
-                        if state["holder_priority"] is not None
-                        else None
-                    ),
+                    "holder_priority": (int(state["holder_priority"]) if state["holder_priority"] is not None else None),
                     "waiting": [sid for _, _, sid in state["wait_queue"]],
                     "reclaim_module": state["reclaim_module"],
                 }
@@ -247,9 +243,7 @@ class CriticalResources:
 
     # --- internal ---------------------------------------------------------
 
-    def _find_holder_session(
-        self, module_name: str, resource_name: str | None
-    ) -> ResourceSession | None:
+    def _find_holder_session(self, module_name: str, resource_name: str | None) -> ResourceSession | None:
         for state in self.resources.values():
             if state["holder"] != module_name:
                 continue
@@ -292,9 +286,7 @@ class CriticalResources:
                 continue
             if state["holder"] == session.module_name:
                 continue
-            if state["holder_priority"] is not None and state[
-                "holder_priority"
-            ] > session.priority:
+            if state["holder_priority"] is not None and state["holder_priority"] > session.priority:
                 self.logger.debug(
                     'Deny "%s" for %s: held by higher priority "%s"',
                     session.module_name,
@@ -356,9 +348,7 @@ class CriticalResources:
             if sid == session.session_id:
                 return
         self._wait_seq += 1
-        state["wait_queue"].append(
-            (int(session.priority), self._wait_seq, session.session_id)
-        )
+        state["wait_queue"].append((int(session.priority), self._wait_seq, session.session_id))
         # highest priority first, then lower seq (earlier) among equals
         state["wait_queue"].sort(key=lambda item: (-item[0], item[1]))
 
@@ -368,9 +358,7 @@ class CriticalResources:
         for name in session.resource_names:
             state = self.resources[name]
             # drop from wait queues
-            state["wait_queue"] = [
-                item for item in state["wait_queue"] if item[2] != session.session_id
-            ]
+            state["wait_queue"] = [item for item in state["wait_queue"] if item[2] != session.session_id]
             state["holder"] = session.module_name
             state["holder_session_id"] = session.session_id
             state["holder_priority"] = session.priority
@@ -393,16 +381,14 @@ class CriticalResources:
                 state["holder_session_id"] = None
                 state["holder_priority"] = None
             # also drop from wait queues
-            state["wait_queue"] = [
-                item for item in state["wait_queue"] if item[2] != session.session_id
-            ]
+            state["wait_queue"] = [item for item in state["wait_queue"] if item[2] != session.session_id]
 
         self._cancel_steal_timer(session.session_id)
         self._sessions.pop(session.session_id, None)
 
         if not held:
             self.logger.warning(
-                'Session %s did not hold resources %s',
+                "Session %s did not hold resources %s",
                 session.session_id,
                 session.resource_names,
             )
@@ -434,11 +420,7 @@ class CriticalResources:
                 # remove from all wait queues then grant
                 for name in session.resource_names:
                     state = self.resources[name]
-                    state["wait_queue"] = [
-                        item
-                        for item in state["wait_queue"]
-                        if item[2] != session.session_id
-                    ]
+                    state["wait_queue"] = [item for item in state["wait_queue"] if item[2] != session.session_id]
                 self._grant_locked(session)
                 return
 
@@ -464,9 +446,7 @@ class CriticalResources:
         if timeout <= 0:
             self._steal_locked(session.session_id)
             return
-        timer = self.task_factory.create_timer(
-            timeout, self._on_steal_timeout, task_args=[session.session_id]
-        )
+        timer = self.task_factory.create_timer(timeout, self._on_steal_timeout, task_args=[session.session_id])
         self._steal_timers[session.session_id] = timer
         timer.start()
 
@@ -489,9 +469,7 @@ class CriticalResources:
         if self._all_free_or_self(session):
             for name in session.resource_names:
                 state = self.resources[name]
-                state["wait_queue"] = [
-                    item for item in state["wait_queue"] if item[2] != session_id
-                ]
+                state["wait_queue"] = [item for item in state["wait_queue"] if item[2] != session_id]
             self._grant_locked(session)
             return
 
@@ -517,15 +495,11 @@ class CriticalResources:
                 session.module_name,
             )
             self._sessions.pop(holder_session.session_id, None)
-            self._dispatch(
-                holder_session.module_name, "on_revoked", holder_session, True
-            )
+            self._dispatch(holder_session.module_name, "on_revoked", holder_session, True)
 
         for name in session.resource_names:
             state = self.resources[name]
-            state["wait_queue"] = [
-                item for item in state["wait_queue"] if item[2] != session_id
-            ]
+            state["wait_queue"] = [item for item in state["wait_queue"] if item[2] != session_id]
         self._grant_locked(session)
 
     def _dispatch(self, module_name: str, handler_name: str, *args):
@@ -539,9 +513,7 @@ class CriticalResources:
             task = self.task_factory.create_task(None, callback, list(args))
             task.start()
         except Exception:
-            self.logger.exception(
-                'Error dispatching %s to module "%s"', handler_name, module_name
-            )
+            self.logger.exception('Error dispatching %s to module "%s"', handler_name, module_name)
             self.__report_exception(
                 {
                     "error": "Error dispatching critical resource callback",
@@ -601,8 +573,7 @@ class CriticalResources:
             other = self.resources[resource_name]["reclaim_module"]
             if other is not None and other != module_name:
                 raise Exception(
-                    'Resource "%s" already has permanent module "%s" configured. '
-                    "Only one allowed" % (resource_name, other)
+                    'Resource "%s" already has permanent module "%s" configured. ' "Only one allowed" % (resource_name, other)
                 )
 
         # Keep handlers for the module (last register wins for callbacks)
@@ -623,8 +594,7 @@ class CriticalResources:
             raise Exception('Resource "%s" does not exists' % resource_name)
         if module_name not in self.handlers:
             raise Exception(
-                'Module "%s" try to acquire resource "%s" which it is not registered on'
-                % (module_name, resource_name)
+                'Module "%s" try to acquire resource "%s" which it is not registered on' % (module_name, resource_name)
             )
         session = make_session(module_name, (resource_name,))
         self.acquire(session)

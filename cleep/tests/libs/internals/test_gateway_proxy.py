@@ -29,9 +29,7 @@ PEERS_PATH = "/gw/_peers"
 class TestsGatewayProxy(unittest.TestCase):
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
 
     def _handler(self, peers=None, self_uuid="self", token="secret", logger=None):
         return build_gateway_handler(
@@ -50,9 +48,7 @@ class TestsGatewayProxy(unittest.TestCase):
         req = MagicMock()
         req.path = path
         req.method = method
-        req.get_header.side_effect = lambda name: (
-            token if name == AUTH else target if name == TARGET else None
-        )
+        req.get_header.side_effect = lambda name: (token if name == AUTH else target if name == TARGET else None)
         return req
 
     def test_peer_base_url_https(self):
@@ -122,9 +118,7 @@ class TestsGatewayProxy(unittest.TestCase):
             peers_path="/gw/_peers",
         )
         req = MagicMock()
-        req.get_header.side_effect = lambda name: (
-            "secret" if "Auth" in name else None
-        )
+        req.get_header.side_effect = lambda name: ("secret" if "Auth" in name else None)
         req.path = "/gw/_peers"
         req.method = "GET"
         resp = handler(req)
@@ -154,9 +148,7 @@ class TestsGatewayProxy(unittest.TestCase):
             peers_path="/gw/_peers",
         )
         req = MagicMock()
-        req.get_header.side_effect = lambda name: (
-            "secret" if "Auth" in name else "peer-a" if "Target" in name else None
-        )
+        req.get_header.side_effect = lambda name: ("secret" if "Auth" in name else "peer-a" if "Target" in name else None)
         req.path = "/command"
         resp = handler(req)
         proxy_mock.assert_called_once()
@@ -173,9 +165,7 @@ class TestsGatewayProxy(unittest.TestCase):
             peers_path="/gw/_peers",
         )
         req = MagicMock()
-        req.get_header.side_effect = lambda name: (
-            "secret" if "Auth" in name else "missing" if "Target" in name else None
-        )
+        req.get_header.side_effect = lambda name: ("secret" if "Auth" in name else "missing" if "Target" in name else None)
         req.path = "/"
         resp = handler(req)
         self.assertEqual(resp.status_code, 404)
@@ -198,12 +188,8 @@ class TestsGatewayProxy(unittest.TestCase):
 
     def test_peer_base_url_default_ports(self):
         self.assertEqual(peer_base_url({"ip": "10.0.0.1"}), "http://10.0.0.1:80")
-        self.assertEqual(
-            peer_base_url({"ip": "10.0.0.1", "ssl": True}), "https://10.0.0.1:443"
-        )
-        self.assertEqual(
-            peer_base_url({"ip": "10.0.0.1", "port": 8080}), "http://10.0.0.1:8080"
-        )
+        self.assertEqual(peer_base_url({"ip": "10.0.0.1", "ssl": True}), "https://10.0.0.1:443")
+        self.assertEqual(peer_base_url({"ip": "10.0.0.1", "port": 8080}), "http://10.0.0.1:8080")
 
     def test_make_json_response(self):
         resp = make_json_response({"a": 1}, status=201)
@@ -239,9 +225,7 @@ class TestsGatewayProxy(unittest.TestCase):
         request_mock.return_value = upstream
         peer = {"ip": "192.168.1.2", "port": 8080, "ssl": False}
 
-        resp = proxy_request_to_peer(
-            self._proxy_request(query="a=1&b=2"), peer, timeout=5, verify_ssl=True
-        )
+        resp = proxy_request_to_peer(self._proxy_request(query="a=1&b=2"), peer, timeout=5, verify_ssl=True)
 
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.body, b"raw")
@@ -262,9 +246,7 @@ class TestsGatewayProxy(unittest.TestCase):
     def test_proxy_request_to_peer_empty_path_no_query(self, request_mock):
         request_mock.return_value = MagicMock(status_code=204, raw=b"", headers={})
 
-        proxy_request_to_peer(
-            self._proxy_request(path=""), {"ip": "192.168.1.2", "port": 80}
-        )
+        proxy_request_to_peer(self._proxy_request(path=""), {"ip": "192.168.1.2", "port": 80})
 
         self.assertEqual(request_mock.call_args.kwargs["url"], "http://192.168.1.2:80/")
 
@@ -273,9 +255,7 @@ class TestsGatewayProxy(unittest.TestCase):
         request_mock.return_value = MagicMock(status_code=201, raw=b"", headers={})
         peer = {"ip": "192.168.1.2", "port": 443, "ssl": True}
 
-        resp = proxy_request_to_peer(
-            self._proxy_request(method="POST", body=b'{"x": 1}'), peer
-        )
+        resp = proxy_request_to_peer(self._proxy_request(method="POST", body=b'{"x": 1}'), peer)
 
         self.assertEqual(resp.status_code, 201)
         kwargs = request_mock.call_args.kwargs
@@ -288,9 +268,7 @@ class TestsGatewayProxy(unittest.TestCase):
     def test_proxy_request_to_peer_request_exception(self, request_mock):
         request_mock.side_effect = requests.RequestException("boom")
 
-        resp = proxy_request_to_peer(
-            self._proxy_request(), {"ip": "192.168.1.2", "port": 80}
-        )
+        resp = proxy_request_to_peer(self._proxy_request(), {"ip": "192.168.1.2", "port": 80})
 
         self.assertEqual(resp.status_code, 502)
         self.assertIn("Upstream error: boom", resp.body)
@@ -352,16 +330,12 @@ class TestsGatewayProxy(unittest.TestCase):
         self.assertIsNone(handler(req))
 
     def test_handler_cleepdesktop_peer_404(self):
-        handler = self._handler(
-            peers=[{"uuid": "desk", "cleepdesktop": True, "online": True}]
-        )
+        handler = self._handler(peers=[{"uuid": "desk", "cleepdesktop": True, "online": True}])
         resp = handler(self._request(target="desk"))
         self.assertEqual(resp.status_code, 404)
 
     def test_handler_peer_offline_502(self):
-        handler = self._handler(
-            peers=[{"uuid": "p1", "ip": "1.2.3.4", "online": False}]
-        )
+        handler = self._handler(peers=[{"uuid": "p1", "ip": "1.2.3.4", "online": False}])
         resp = handler(self._request(target="p1"))
         self.assertEqual(resp.status_code, 502)
         self.assertEqual(resp.body, "Peer offline")

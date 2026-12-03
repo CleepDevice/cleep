@@ -43,9 +43,7 @@ class FstabFixtureTests(unittest.TestCase):
         self.f = Fstab(self.fs, False)
         blkid = Mock()
         blkid.get_devices.return_value = self.BLKID
-        blkid.get_device_by_uuid.side_effect = lambda uuid: next(
-            (d for d in self.BLKID.values() if d["uuid"] == uuid), None
-        )
+        blkid.get_device_by_uuid.side_effect = lambda uuid: next((d for d in self.BLKID.values() if d["uuid"] == uuid), None)
         blkid.get_device_by_partuuid.side_effect = lambda partuuid: next(
             (d for d in self.BLKID.values() if d["partuuid"] == partuuid), None
         )

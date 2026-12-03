@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.events.coreremoteaccessupdateevent import CoreRemoteAccessUpdateEvent
 import logging
 import unittest
 from unittest.mock import Mock
+
+from cleep.events.coreremoteaccessupdateevent import CoreRemoteAccessUpdateEvent
 from cleep.libs.tests.common import get_log_level
 
 LOG_LEVEL = get_log_level()

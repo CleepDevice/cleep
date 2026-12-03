@@ -1,14 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.configs.config import Config
-import cleep.libs.internals.tools as Tools
-import os
 import io
 import json
 import logging
+import os
 
-class CleepWifiConf():
+import cleep.libs.internals.tools as Tools
+from cleep.libs.configs.config import Config
+
+
+class CleepWifiConf:
     """
     Helper class to read /boot/cleepwifi.conf.
 
@@ -17,13 +19,13 @@ class CleepWifiConf():
     We don't need to use cleepfilesystem because we only read file.
     """
 
-    CONF = u'/boot/cleepwifi.conf'
+    CONF = "/boot/cleepwifi.conf"
 
     def __init__(self):
         """
         Constructor
         """
-        #members
+        # members
         self.logger = logging.getLogger(self.__class__.__name__)
 
     def exists(self):
@@ -51,13 +53,13 @@ class CleepWifiConf():
 
         """
         try:
-            #only read content, no need to handle r/o filesystem
-            fd = io.open(self.CONF, u'r')
+            # only read content, no need to handle r/o filesystem
+            fd = io.open(self.CONF, "r")
             content = fd.read()
             fd.close()
             return json.loads(content)
         except:
-            self.logger.exception(u'Unable to load %s:' % self.CONF)
+            self.logger.exception("Unable to load %s:" % self.CONF)
 
         return None
 
@@ -88,20 +90,14 @@ class CleepWifiConf():
         Returns:
             string: cleepwifi.conf file content
         """
-        if encryption not in (u'wpa', u'wpa2', u'wep', u'unsecured'):
-            self.logger.warning(u'Invalid encryption value specified, set it to wpa2')
-            encryption = 'wpa2'
+        if encryption not in ("wpa", "wpa2", "wep", "unsecured"):
+            self.logger.warning("Invalid encryption value specified, set it to wpa2")
+            encryption = "wpa2"
 
-        #encrypt password
-        if encryption in (u'wpa', u'wpa2'):
+        # encrypt password
+        if encryption in ("wpa", "wpa2"):
             password = Tools.wpa_passphrase(network, password)
-        
-        config = {
-            u'network': network,
-            u'password': password,
-            u'encryption': encryption,
-            u'hidden': hidden
-        }
+
+        config = {"network": network, "password": password, "encryption": encryption, "hidden": hidden}
 
         return json.dumps(config)
-

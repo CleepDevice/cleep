@@ -5,11 +5,11 @@
 import logging
 import os
 
-from cleep.libs.tests.lib import TestLib
-from cleep.libs.tests.common import get_log_level
 from cleep.libs.commands.iw import Iw
 from cleep.libs.commands.iwconfig import Iwconfig
 from cleep.libs.internals.cleepfilesystem import CleepFilesystem
+from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 

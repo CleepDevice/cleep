@@ -30,9 +30,7 @@ class ProfileFormatter:
         if not isinstance(event_name, str):
             raise InvalidParameter("Invalid event_name specified")
         if not issubclass(profile.__class__, RendererProfile):
-            raise InvalidParameter(
-                "Invalid profile specified. Instance must inherits from RendererProfile"
-            )
+            raise InvalidParameter("Invalid profile specified. Instance must inherits from RendererProfile")
 
         # members
         self.events_broker = params["events_broker"]
@@ -55,8 +53,7 @@ class ProfileFormatter:
         """
         if not isinstance(event_params, dict) or not event_params:
             raise InvalidParameter(
-                'Parameter "event_params" must be a dict not %s and not empty'
-                % event_params.__class__.__name__
+                'Parameter "event_params" must be a dict not %s and not empty' % event_params.__class__.__name__
             )
 
         return self._fill_profile(event_params or {}, self.profile)
@@ -72,6 +69,4 @@ class ProfileFormatter:
         Returns:
             Profile instance filled with appropriate values
         """
-        raise NotImplementedError(
-            '_fill_profile method must be implemented in "%s"' % self.__class__.__name__
-        )
+        raise NotImplementedError('_fill_profile method must be implemented in "%s"' % self.__class__.__name__)

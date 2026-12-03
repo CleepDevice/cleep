@@ -1,11 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import time
 import logging
-from cleep.libs.drivers.driver import Driver
-from cleep.libs.configs.cleepaudio import CleepAudio
+import time
+
 from cleep.libs.commands.alsa import Alsa
+from cleep.libs.configs.cleepaudio import CleepAudio
+from cleep.libs.drivers.driver import Driver
+
 
 class AudioDriver(Driver):
     """
@@ -38,9 +40,9 @@ class AudioDriver(Driver):
         self._on_audio_registered()
 
         self.__card_name = self.__get_card_name()
-        self.logger.debug('Found card_name=%s' , self.__card_name)
+        self.logger.debug("Found card_name=%s", self.__card_name)
 
-    def _on_audio_registered(self): # pragma: no cover
+    def _on_audio_registered(self):  # pragma: no cover
         """
         Audio driver registered
         """
@@ -56,17 +58,19 @@ class AudioDriver(Driver):
         devices = self.alsa.get_playback_devices()
         devices_names = []
         for _, card in devices.items():
-            for _, device in card['devices'].items():
-                devices_names.append({
-                    'card_name': card['name'],
-                    'card_desc': card['desc'],
-                    'device_name': device['name'],
-                    'device_desc': device['desc'],
-                })
+            for _, device in card["devices"].items():
+                devices_names.append(
+                    {
+                        "card_name": card["name"],
+                        "card_desc": card["desc"],
+                        "device_name": device["name"],
+                        "device_desc": device["desc"],
+                    }
+                )
 
         return self._get_card_name(devices_names)
 
-    def _get_card_name(self, devices_names): # pragma: no cover
+    def _get_card_name(self, devices_names):  # pragma: no cover
         """
         Get card name to be able to identify the card associated to the driver.
         You must return a string found in one of devices_names strings.
@@ -110,7 +114,7 @@ class AudioDriver(Driver):
             string: card name or None if not found
         """
         self.__card_name = self.__get_card_name()
-        self.logger.debug('Refreshed card_name=%s', self.__card_name)
+        self.logger.debug("Refreshed card_name=%s", self.__card_name)
         return self.__card_name
 
     def get_device_infos(self):
@@ -133,35 +137,32 @@ class AudioDriver(Driver):
             raise Exception('No hardware found for driver "%s"' % self.__class__.__name__)
 
         alsa_infos = self.get_alsa_infos()
-        self.logger.debug('alsa_infos=%s' % alsa_infos)
-        card_infos = {
-            'cardid': None,
-            'deviceid': None
-        }
-        if alsa_infos and 'devices' in alsa_infos and len(alsa_infos['devices'])>0:
-            card_infos['cardid'] = alsa_infos['devices'][0]['cardid']
-            card_infos['deviceid'] = alsa_infos['devices'][0]['deviceid']
+        self.logger.debug("alsa_infos=%s" % alsa_infos)
+        card_infos = {"cardid": None, "deviceid": None}
+        if alsa_infos and "devices" in alsa_infos and len(alsa_infos["devices"]) > 0:
+            card_infos["cardid"] = alsa_infos["devices"][0]["cardid"]
+            card_infos["deviceid"] = alsa_infos["devices"][0]["deviceid"]
         capabilities = self.get_card_capabilities()
 
         return {
-            'cardname': self.__card_name,
-            'cardid': card_infos['cardid'],
-            'deviceid': card_infos['deviceid'],
-            'playback': capabilities[0],
-            'capture': capabilities[1],
+            "cardname": self.__card_name,
+            "cardid": card_infos["cardid"],
+            "deviceid": card_infos["deviceid"],
+            "playback": capabilities[0],
+            "capture": capabilities[1],
         }
 
     def is_card_enabled(self):
-        """ 
+        """
         Is specified card enabled ?
 
         Returns:
             bool: True if enable
         """
         selected_device = self.alsa.get_selected_device()
-        self.logger.debug('card name=%s selected device=%s', self.__card_name, selected_device)
+        self.logger.debug("card name=%s selected device=%s", self.__card_name, selected_device)
 
-        is_enabled = selected_device and selected_device['name'] == self.__card_name
+        is_enabled = selected_device and selected_device["name"] == self.__card_name
 
         if is_enabled:
             self._set_volumes_controls()
@@ -182,8 +183,8 @@ class AudioDriver(Driver):
 
         """
         infos = self.get_alsa_infos()
-        self.logger.debug('alsa infos: %s', infos)
-        return (infos['devices'][0]['cardid'], infos['devices'][0]['deviceid']) if infos else (None, None)
+        self.logger.debug("alsa infos: %s", infos)
+        return (infos["devices"][0]["cardid"], infos["devices"][0]["deviceid"]) if infos else (None, None)
 
     def get_alsa_infos(self):
         """
@@ -221,12 +222,14 @@ class AudioDriver(Driver):
         Returns:
             int: control numid or None if control not found
         """
-        found_controls = [control['numid'] for control in self.alsa.get_controls() if control['name'].lower().find(control_name.lower()) >= 0]
-        self.logger.debug('Found controls: %s', found_controls)
+        found_controls = [
+            control["numid"] for control in self.alsa.get_controls() if control["name"].lower().find(control_name.lower()) >= 0
+        ]
+        self.logger.debug("Found controls: %s", found_controls)
 
         return found_controls[0] if len(found_controls) > 0 else None
 
-    def get_card_capabilities(self): # pragma: no cover
+    def get_card_capabilities(self):  # pragma: no cover
         """
         Return card capabilities
 
@@ -243,8 +246,8 @@ class AudioDriver(Driver):
         """
         raise NotImplementedError('Function "get_card_capabilities" must be implemented in "%s"' % self.__class__.__name__)
 
-    def enable(self, params=None): # pragma: no cover
-        """ 
+    def enable(self, params=None):  # pragma: no cover
+        """
         Enable driver
 
         Warning:
@@ -255,8 +258,8 @@ class AudioDriver(Driver):
         """
         raise NotImplementedError('Function "enable" must be implemented in "%s"' % self.__class__.__name__)
 
-    def disable(self, params=None): # pragma: no cover
-        """ 
+    def disable(self, params=None):  # pragma: no cover
+        """
         Disable driver
 
         Warning:
@@ -267,7 +270,7 @@ class AudioDriver(Driver):
         """
         raise NotImplementedError('Function "disable" must be implemented in "%s"' % self.__class__.__name__)
 
-    def _set_volumes_controls(self): # pragma: no cover
+    def _set_volumes_controls(self):  # pragma: no cover
         """
         Set controls to configure volumes
 
@@ -276,8 +279,8 @@ class AudioDriver(Driver):
         """
         raise NotImplementedError('Function "_set_volumes_controls" must be implemented in "%s"' % self.__class__.__name__)
 
-    def get_volumes(self): # pragma: no cover
-        """ 
+    def get_volumes(self):  # pragma: no cover
+        """
         Get volumes
 
         Warning:
@@ -294,8 +297,8 @@ class AudioDriver(Driver):
         """
         raise NotImplementedError('Function "get_volumes" must be implemented in "%s"' % self.__class__.__name__)
 
-    def set_volumes(self, playback=None, capture=None): # pragma: no cover
-        """ 
+    def set_volumes(self, playback=None, capture=None):  # pragma: no cover
+        """
         Set volumes
 
         Warning:
@@ -306,4 +309,3 @@ class AudioDriver(Driver):
             capture (float): capture volume (None to disable update)
         """
         raise NotImplementedError('Function "set_volumes" must be implemented in "%s"' % self.__class__.__name__)
-

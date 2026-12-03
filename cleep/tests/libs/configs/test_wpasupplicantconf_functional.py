@@ -25,10 +25,7 @@ class WpaSupplicantConfFunctionalTests(unittest.TestCase):
         # Default conf may be absent on some images; missing path is a migration signal
         # only when Cleep expects wifi stack preinstalled.
         if not os.path.exists(WpaSupplicantConf.DEFAULT_CONF):
-            raise AssertionError(
-                "Required path missing (OS migration signal): %s"
-                % WpaSupplicantConf.DEFAULT_CONF
-            )
+            raise AssertionError("Required path missing (OS migration signal): %s" % WpaSupplicantConf.DEFAULT_CONF)
         configurations = self.conf.get_configurations()
         logging.info("wpa configurations=%s", configurations)
         self.assertIsInstance(configurations, dict)

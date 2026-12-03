@@ -1,17 +1,20 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os, io, shutil
-import sys, time
+import io
+import logging
+import os
+import shutil
+import sys
+import time
+import unittest
+from unittest.mock import Mock
 
 from cleep.libs.internals.eventsbroker import EventsBroker
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.internals.profileformatter import ProfileFormatter
 from cleep.libs.internals.rendererprofile import RendererProfile
-import unittest
-import logging
-from unittest.mock import Mock
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -127,10 +130,7 @@ class EventsBrokerTests(unittest.TestCase):
                 fd.write("")
             event_class = "coreEventTest"
             with io.open(os.path.join(app_dir, "%s.py" % event_class), "w") as fd:
-                fd.write(
-                    event_content
-                    % {"event_class": event_class, "event_name": "core.event.test"}
-                )
+                fd.write(event_content % {"event_class": event_class, "event_name": "core.event.test"})
 
         # inject fake apps root dir to import path
         sys.path.append(os.path.join(os.getcwd(), self.CORE_EVENTS_DIR))
@@ -146,9 +146,7 @@ class EventsBrokerTests(unittest.TestCase):
 
         self.e.configure(self.bootstrap)
 
-        self.assertEqual(
-            self.e._EventsBroker__get_external_bus_name(), "externalbusname"
-        )
+        self.assertEqual(self.e._EventsBroker__get_external_bus_name(), "externalbusname")
 
     def test_configure_with_event(self):
         self._init_context()
@@ -198,28 +196,21 @@ class EventsBrokerTests(unittest.TestCase):
         with self.assertRaises(Exception) as cm:
             self.e.configure(self.bootstrap)
         self.assertEqual(str(cm.exception), 'Invalid core events path "/tmp/dummy"')
-        self.crash_report.report_exception.assert_called_with(
-            {"message": "Invalid core events path", "path": "/tmp/dummy"}
-        )
+        self.crash_report.report_exception.assert_called_with({"message": "Invalid core events path", "path": "/tmp/dummy"})
 
     def test_load_events_from_core_invalid_classname(self):
-        self._init_context(
-            add_apps=False, add_core=True, event_content=EVENT_CONTENT_INVALID_CLASSNAME
-        )
+        self._init_context(add_apps=False, add_core=True, event_content=EVENT_CONTENT_INVALID_CLASSNAME)
         self.e.logger = Mock()
 
         self.e.configure(self.bootstrap)
 
         self.assertEqual(len(self.e.events_by_event), 0)
         self.e.logger.error.assert_any_call(
-            'Event class must have the same name than the filename "%s"',
-            "/tmp/test_core/coreEventTest.py"
+            'Event class must have the same name than the filename "%s"', "/tmp/test_core/coreEventTest.py"
         )
 
     def test_load_events_from_core_invalid_syntax(self):
-        self._init_context(
-            add_apps=False, add_core=True, event_content=EVENT_CONTENT_SYNTAX_ERROR
-        )
+        self._init_context(add_apps=False, add_core=True, event_content=EVENT_CONTENT_SYNTAX_ERROR)
         self.e.logger = Mock()
 
         self.e.configure(self.bootstrap)
@@ -238,12 +229,10 @@ class EventsBrokerTests(unittest.TestCase):
 
         self.assertEqual(len(self.e.events_by_event), 0)
         self.e.logger.error.assert_any_call(
-            'Event class must have the same name than the filename "%s"',
-            "/tmp/test_modules/app2/app2EventTest.py"
+            'Event class must have the same name than the filename "%s"', "/tmp/test_modules/app2/app2EventTest.py"
         )
         self.e.logger.error.assert_any_call(
-            'Event class must have the same name than the filename "%s"',
-            "/tmp/test_modules/app1/app1EventTest.py"
+            'Event class must have the same name than the filename "%s"', "/tmp/test_modules/app1/app1EventTest.py"
         )
 
     def test_load_events_from_apps_invalid_syntax(self):
@@ -295,9 +284,7 @@ class EventsBrokerTests(unittest.TestCase):
         self.assertTrue("test.event.app1" in events)
         self.assertTrue("modules" in events["test.event.app1"])
         self.assertTrue("profiles" in events["test.event.app1"])
-        self.assertTrue(
-            self.__class__.__name__.lower() in events["test.event.app1"]["modules"]
-        )
+        self.assertTrue(self.__class__.__name__.lower() in events["test.event.app1"]["modules"])
 
         # event instanciated by a formatter
         formatter = DummyFormatter(self.e)
@@ -335,9 +322,7 @@ class EventsBrokerTests(unittest.TestCase):
 
         with self.assertRaises(Exception) as cm:
             self.e.get_module_events("dummy")
-        self.assertEqual(
-            str(cm.exception), 'Module name "dummy" is not referenced in Cleep'
-        )
+        self.assertEqual(str(cm.exception), 'Module name "dummy" is not referenced in Cleep')
 
     def test_set_event_renderable(self):
         self._init_context()
@@ -351,9 +336,7 @@ class EventsBrokerTests(unittest.TestCase):
 
         self.e.set_event_renderable("test.event.app1", "otherrenderer", False)
         logging.debug("Events not renderable: %s" % self.e.events_not_renderable)
-        self.assertTrue(
-            "otherrenderer" in self.e.events_not_renderable["test.event.app1"]
-        )
+        self.assertTrue("otherrenderer" in self.e.events_not_renderable["test.event.app1"])
 
         self.e.set_event_renderable("test.event.app1", "renderer", True)
         logging.debug("Events not renderable: %s" % self.e.events_not_renderable)
@@ -361,9 +344,7 @@ class EventsBrokerTests(unittest.TestCase):
 
         self.e.set_event_renderable("test.event.app1", "otherrenderer", True)
         logging.debug("Events not renderable: %s" % self.e.events_not_renderable)
-        self.assertFalse(
-            "otherrenderer" in self.e.events_not_renderable["test.event.app1"]
-        )
+        self.assertFalse("otherrenderer" in self.e.events_not_renderable["test.event.app1"])
 
     def test_is_event_renderable(self):
         self._init_context()

@@ -3,12 +3,13 @@
 
 from cleep.libs.internals.event import Event
 
+
 class CoreDeviceDeletedEvent(Event):
     """
     Core.device.deleted event
     """
 
-    EVENT_NAME = 'core.device.deleted'
+    EVENT_NAME = "core.device.deleted"
     EVENT_PROPAGATE = False
     EVENT_PARAMS = []
 
@@ -20,4 +21,3 @@ class CoreDeviceDeletedEvent(Event):
             params (dict): event parameters
         """
         Event.__init__(self, params)
-

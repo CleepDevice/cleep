@@ -128,9 +128,7 @@ class MessageBus:
             task_factory: task factory instance
         """
         self.__app_configured = True
-        self.__purge = task_factory.create_task(
-            self.PURGE_SUBSCRIPTIONS_DELAY, self.purge_subscriptions
-        )
+        self.__purge = task_factory.create_task(self.PURGE_SUBSCRIPTIONS_DELAY, self.purge_subscriptions)
         self.__purge.start()
 
     def push(self, request: MessageRequest, timeout: float | None = 3.0) -> BusResponse:
@@ -161,15 +159,9 @@ class MessageBus:
                 "constructor or _configure method, if that is the case prefer using _on_start method."
             )
         if not isinstance(request, MessageRequest):
-            raise InvalidParameter(
-                'Parameter "request" must be MessageRequest instance'
-            )
+            raise InvalidParameter('Parameter "request" must be MessageRequest instance')
 
-        if (
-            request.to is not None
-            and request.sender is not None
-            and request.to.lower() == request.sender.lower()
-        ):
+        if request.to is not None and request.sender is not None and request.to.lower() == request.sender.lower():
             raise InvalidParameter("Unable to send message to same module")
 
         request_dict = request.to_dict()
@@ -189,9 +181,7 @@ class MessageBus:
 
         raise InvalidModule(request.to)
 
-    def _make_envelope(
-        self, request_dict: RequestDict, wait_response: bool
-    ) -> BusEnvelope:
+    def _make_envelope(self, request_dict: RequestDict, wait_response: bool) -> BusEnvelope:
         return BusEnvelope(
             message=request_dict,
             event=Event() if wait_response else None,
@@ -200,9 +190,7 @@ class MessageBus:
             cancelled=False,
         )
 
-    def _enqueue(
-        self, queue: Queue[BusEnvelope], envelope: BusEnvelope, name: str
-    ) -> bool:
+    def _enqueue(self, queue: Queue[BusEnvelope], envelope: BusEnvelope, name: str) -> bool:
         try:
             queue.put_nowait(envelope)
             return True
@@ -240,11 +228,7 @@ class MessageBus:
         self.logger.trace("Push wait for response (%s seconds)...", timeout)
         if envelope.event.wait(timeout):
             self.logger.debug("Response received %s", envelope.response)
-            return (
-                envelope.response
-                if envelope.response is not None
-                else MessageResponse()
-            )
+            return envelope.response if envelope.response is not None else MessageResponse()
 
         envelope.cancelled = True
         self.logger.debug("Command has timed out")
@@ -259,9 +243,7 @@ class MessageBus:
 
         return MessageResponse()
 
-    def _push_broadcast(
-        self, request: MessageRequest, request_dict: RequestDict
-    ) -> MessageResponse:
+    def _push_broadcast(self, request: MessageRequest, request_dict: RequestDict) -> MessageResponse:
         envelope = self._make_envelope(request_dict, wait_response=False)
         self.logger.debug("Broadcast message %s", envelope)
 
@@ -310,9 +292,7 @@ class MessageBus:
             raise NoMessageAvailable()
         except Exception:
             self.logger.exception("Error when pulling message:")
-            self.crash_report.report_exception(
-                {"message": "Error when pulling message", "module": module}
-            )
+            self.crash_report.report_exception({"message": "Error when pulling message", "module": module})
             raise BusError("Error when pulling message")
 
     def _get_queue(self, name: str) -> Queue[BusEnvelope] | None:

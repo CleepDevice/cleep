@@ -18,7 +18,6 @@ Rpcserver implements:
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 import copy
 import functools
 import ipaddress
@@ -29,16 +28,18 @@ import re
 import socket
 import time
 import uuid
+from contextlib import contextmanager
 from typing import Any
 
+import bottle
 import netifaces
 import uptime
+from gevent import pool, pywsgi, sleep
 from passlib.hash import sha256_crypt
-from gevent import pywsgi, pool, sleep
-import bottle
-from cleep.exception import NoMessageAvailable
-from cleep.common import MessageResponse, MessageRequest, CORE_MODULES
+
+from cleep.common import CORE_MODULES, MessageRequest, MessageResponse
 from cleep.core import CleepModule
+from cleep.exception import NoMessageAvailable
 from cleep.libs.configs.cleepconf import CleepConf
 
 __all__ = [
@@ -99,9 +100,7 @@ _EARLY_BLOCKED_GET_PREFIXES = ("/doc", "/download", "/firmware")
 
 # Pico firmware download path segments (match firmware_manifest id/app rules)
 _FIRMWARE_APP_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
-_FIRMWARE_FILE_RE = re.compile(
-    r"^[a-z0-9][a-z0-9_.-]{0,127}\.(?:zip|manifest)$"
-)
+_FIRMWARE_FILE_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,127}\.(?:zip|manifest)$")
 
 # Optional Desktop-only LAN gateway (ngrok tunnel → loopback). See CleepRemoteAccessModule.
 _gateway_handler = None
@@ -716,9 +715,7 @@ def check_auth(account: str, password: str) -> bool:
         logger.warning('Invalid password for account "%s"', account)
         return False
     except Exception:
-        logger.warning(
-            'Password failed for account "%s" from ip "%s"', account, client_ip
-        )
+        logger.warning('Password failed for account "%s" from ip "%s"', account, client_ip)
         return False
 
 
@@ -1019,9 +1016,7 @@ def get_firmware(app_name, filename):
     if not _FIRMWARE_APP_RE.match(app_name) or not _FIRMWARE_FILE_RE.match(filename):
         bottle.abort(404, "Not found")
 
-    root = os.path.realpath(
-        os.path.join(CleepModule.APP_FIRMWARE_ROOT, app_name)
-    )
+    root = os.path.realpath(os.path.join(CleepModule.APP_FIRMWARE_ROOT, app_name))
     fullpath = os.path.realpath(os.path.join(root, filename))
     if not fullpath.startswith(root + os.sep):
         bottle.abort(404, "Not found")
@@ -1144,11 +1139,7 @@ def exec_command():
     )
 
     try:
-        command, to, params, timeout = (
-            handle_get_command()
-            if bottle.request.method == "GET"
-            else handle_post_command()
-        )
+        command, to, params, timeout = handle_get_command() if bottle.request.method == "GET" else handle_post_command()
         resp = send_command(command, to, params, timeout)
 
     except Exception as error:
@@ -1274,9 +1265,7 @@ def check_app_documentation(app):
     resp = MessageResponse()
     try:
         resp.data = inventory.check_module_documentation(app, with_details)
-        has_error = any(
-            [command_doc["valid"] is False for command_doc in resp.data.values()]
-        )
+        has_error = any([command_doc["valid"] is False for command_doc in resp.data.values()])
         if has_error:
             resp.error = True
             resp.message = "Invalid application documentation"
@@ -1518,9 +1507,7 @@ def _serve_index_html():
     if is_desktop and "window.__CLEEP_DESKTOP__" not in html:
         inject_js.append("window.__CLEEP_DESKTOP__=1;")
     if not cache_enabled and asset_cache_bust:
-        inject_js.append(
-            'window.__CLEEP_ASSET_BUST__="%s";' % asset_cache_bust
-        )
+        inject_js.append('window.__CLEEP_ASSET_BUST__="%s";' % asset_cache_bust)
         html = _ASSET_QUERY_RE.sub(r"\1?_=%s" % asset_cache_bust, html)
 
     if inject_js:

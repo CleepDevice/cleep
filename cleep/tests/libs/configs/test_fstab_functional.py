@@ -28,8 +28,7 @@ class FstabFunctionalTests(unittest.TestCase):
         self.assertIsInstance(mountpoints, dict)
         if not mountpoints:
             self.skipTest(
-                "fstab has no parsable mountpoints "
-                "(Docker stub or unsupported device keys — mount host /etc/fstab in CI)"
+                "fstab has no parsable mountpoints " "(Docker stub or unsupported device keys — mount host /etc/fstab in CI)"
             )
         self.assertIn("/", mountpoints)
         for entry in mountpoints.values():

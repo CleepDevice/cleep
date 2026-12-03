@@ -1,12 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.configs.config import Config
-from cleep.exception import InvalidParameter
 import logging
+import os
 import re
 import time
-import os
+
+from cleep.exception import InvalidParameter
+from cleep.libs.configs.config import Config
+
 
 class EtcAsoundConf(Config):
     """
@@ -17,12 +19,12 @@ class EtcAsoundConf(Config):
      - default capture device configuration
     """
 
-    CONF = u'/etc/asound.conf'
-    ASOUND_STATE = u'/var/lib/alsa/asound.state'
+    CONF = "/etc/asound.conf"
+    ASOUND_STATE = "/var/lib/alsa/asound.state"
 
     CACHE_DURATION = 5.0
 
-    DEFAULT_CONF = u"""pcm.!default {
+    DEFAULT_CONF = """pcm.!default {
     type hw
     card %(card_id)s
 }
@@ -31,9 +33,9 @@ ctl.!default {
     type hw
     card %(card_id)s
 }"""
-    PCM_SECTION = u'pcm.!default'
-    CTL_SECTION = u'ctl.!default'
-    
+    PCM_SECTION = "pcm.!default"
+    CTL_SECTION = "ctl.!default"
+
     def __init__(self, cleep_filesystem):
         """
         Constructor
@@ -41,11 +43,11 @@ ctl.!default {
         Args:
             cleep_filesystem (CleepFilesystem): CleepFilesystem instance
         """
-        Config.__init__(self, cleep_filesystem, None, u'', False)
+        Config.__init__(self, cleep_filesystem, None, "", False)
 
-        #members
+        # members
         self.logger = logging.getLogger(self.__class__.__name__)
-        #self.logger.setLevel(logging.DEBUG)
+        # self.logger.setLevel(logging.DEBUG)
         self.__cache = None
         self.__last_update = None
 
@@ -66,41 +68,41 @@ ctl.!default {
                 }
 
         """
-        #check cache
-        if self.__last_update is not None and (time.time()-self.__last_update)<self.CACHE_DURATION:
+        # check cache
+        if self.__last_update is not None and (time.time() - self.__last_update) < self.CACHE_DURATION:
             return self.__cache
 
-        #search for main sections
-        results = self.find(r'(?:^#.*$)|(?:(.*?\..*?)\s+)|(?:\{\r?\n?((?:.*?\r?\n?)*)\})', re.UNICODE | re.MULTILINE)
-        self.logger.trace('results: %s' % results)
+        # search for main sections
+        results = self.find(r"(?:^#.*$)|(?:(.*?\..*?)\s+)|(?:\{\r?\n?((?:.*?\r?\n?)*)\})", re.UNICODE | re.MULTILINE)
+        self.logger.trace("results: %s" % results)
 
         entries = {}
         current_section = None
-        section_content_pattern = r'^\s*(.*?)\s+(.*?)$'
+        section_content_pattern = r"^\s*(.*?)\s+(.*?)$"
         for match, groups in results:
-            #filter None values
+            # filter None values
             groups = list(filter(None, groups))
-            if len(groups)==0: # pragma: no cover
+            if len(groups) == 0:  # pragma: no cover
                 continue
-            self.logger.trace('groups=%s' % (groups,))
+            self.logger.trace("groups=%s" % (groups,))
 
-            if match and not match.startswith(u'{'):
-                #section
+            if match and not match.startswith("{"):
+                # section
                 current_section = groups[0]
                 entries[current_section] = {}
 
             elif current_section is not None:
-                #section content, parse it using defined pattern
+                # section content, parse it using defined pattern
                 sub_results = self.find_in_string(section_content_pattern, groups[0], re.MULTILINE | re.UNICODE)
                 for _, sub_groups in sub_results:
-                    #filter None values
+                    # filter None values
                     sub_groups = list(filter(None, sub_groups))
-                    self.logger.trace('subgroups=%s' % (sub_groups,))
+                    self.logger.trace("subgroups=%s" % (sub_groups,))
 
-                    if len(sub_groups)==2:
+                    if len(sub_groups) == 2:
                         entries[current_section][sub_groups[0]] = int(sub_groups[1]) if sub_groups[1].isdigit() else sub_groups[1]
 
-        #cache
+        # cache
         self.__cache = entries
         self.__last_update = time.time()
 
@@ -115,7 +117,7 @@ ctl.!default {
         """
         raw = self.get_raw_configuration()
 
-        #return only pcm section
+        # return only pcm section
         return raw[self.PCM_SECTION] if self.PCM_SECTION in raw else None
 
     def get_default_ctl_section(self):
@@ -127,7 +129,7 @@ ctl.!default {
         """
         raw = self.get_raw_configuration()
 
-        #return only pcm section
+        # return only pcm section
         return raw[self.CTL_SECTION] if self.CTL_SECTION in raw else None
 
     def add_default_pcm_section(self, card_id, device_id=0):
@@ -147,17 +149,13 @@ ctl.!default {
             raise InvalidParameter('Parameter "device_id" must be an integer')
 
         if self.PCM_SECTION in self.get_raw_configuration():
-            self.logger.debug(u'PCM section already exists in file. Nothing updated.')
+            self.logger.debug("PCM section already exists in file. Nothing updated.")
             return True
 
-        lines = [
-            u'pcm.!default {',
-            u'    type hw',
-            u'    card %s' % card_id
-        ]
-        if device_id>=0:
-            lines.append(u'    device %s' % device_id)
-        lines.append(u'}')
+        lines = ["pcm.!default {", "    type hw", "    card %s" % card_id]
+        if device_id >= 0:
+            lines.append("    device %s" % device_id)
+        lines.append("}")
         self.__last_update = 0
         return self.add_lines(lines)
 
@@ -178,19 +176,19 @@ ctl.!default {
             raise InvalidParameter('Parameter "device_id" must be an integer')
 
         if self.CTL_SECTION in self.get_raw_configuration():
-            self.logger.debug(u'CTL section already exists in file. Nothing updated.')
+            self.logger.debug("CTL section already exists in file. Nothing updated.")
             return True
 
         lines = [
-            u'ctl.!default {',
-            u'    type hw',
-            u'    card %s' % card_id,
+            "ctl.!default {",
+            "    type hw",
+            "    card %s" % card_id,
         ]
-        if device_id>=0:
-            lines.append(u'    device %s' % device_id)
-        lines.append(u'}')
+        if device_id >= 0:
+            lines.append("    device %s" % device_id)
+        lines.append("}")
         self.__last_update = 0
-        self.logger.trace('Add lines %s' % lines)
+        self.logger.trace("Add lines %s" % lines)
         return self.add_lines(lines)
 
     def save_default_file(self, card_id, device_id=0):
@@ -209,12 +207,9 @@ ctl.!default {
         if not isinstance(device_id, int):
             raise InvalidParameter('Parameter "device_id" must be an integer')
 
-        #generate and write new content
-        content = self.DEFAULT_CONF % {
-            u'card_id': card_id,
-            u'device_id': device_id
-        }
-        self.logger.trace('content=%s' % content)
+        # generate and write new content
+        content = self.DEFAULT_CONF % {"card_id": card_id, "device_id": device_id}
+        self.logger.trace("content=%s" % content)
 
         return self._write(content)
 
@@ -234,5 +229,3 @@ ctl.!default {
             state_deleted = self.cleep_filesystem.rm(self.ASOUND_STATE)
 
         return conf_deleted and state_deleted
-
-

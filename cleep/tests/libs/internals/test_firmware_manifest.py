@@ -176,9 +176,7 @@ class FirmwareManifestTests(unittest.TestCase):
         firmwares = os.path.join(self.root, "firmwares")
         os.makedirs(firmwares)
         self._write_author_source(firmwares, "led_blink")
-        self._write_author_source(
-            firmwares, "sensor_app", kind=KIND_MICROPYTHON, version="2.0.0"
-        )
+        self._write_author_source(firmwares, "sensor_app", kind=KIND_MICROPYTHON, version="2.0.0")
         sources = scan_firmware_sources(firmwares)
         self.assertEqual([item["slug"] for item in sources], ["led_blink", "sensor_app"])
 
@@ -320,15 +318,11 @@ class FirmwareManifestTests(unittest.TestCase):
         with open(payload_uf2_path(source_dir), "wb") as handle:
             handle.write(b"UF2")
         write_build_stamp(source_dir, version="1.0.0", sdk_revision="abc")
-        self.assertEqual(
-            evaluate_uf2_build_status(source_dir, author)["status"], UF2_STATUS_FRESH
-        )
+        self.assertEqual(evaluate_uf2_build_status(source_dir, author)["status"], UF2_STATUS_FRESH)
 
         with open(os.path.join(source_dir, "main.c"), "w", encoding="utf-8") as handle:
             handle.write("int main(void){return 1;}\n")
-        self.assertEqual(
-            evaluate_uf2_build_status(source_dir, author)["status"], UF2_STATUS_STALE
-        )
+        self.assertEqual(evaluate_uf2_build_status(source_dir, author)["status"], UF2_STATUS_STALE)
 
     def test_firmwares_uf2_readiness_blocks_stale(self):
         firmwares = os.path.join(self.root, "firmwares")
@@ -718,9 +712,7 @@ class FirmwareManifestEdgeCaseTests(unittest.TestCase):
         os.makedirs(source_dir)
         self.assertIsNone(fm.load_build_stamp(source_dir))
 
-        stamp = write_build_stamp(
-            source_dir, version="1.0.0", built_at="2026-11-13T00:00:00+00:00"
-        )
+        stamp = write_build_stamp(source_dir, version="1.0.0", built_at="2026-11-13T00:00:00+00:00")
         self.assertEqual(stamp["built_at"], "2026-11-13T00:00:00+00:00")
         self.assertEqual(stamp["sdk_revision"], "")
         self.assertEqual(fm.load_build_stamp(source_dir), stamp)
@@ -740,16 +732,12 @@ class FirmwareManifestEdgeCaseTests(unittest.TestCase):
     def test_evaluate_uf2_build_status_stale_on_version_change(self):
         source_dir = self._make_source("led")
         author = self._author(version="2.0.0")
-        self.assertEqual(
-            evaluate_uf2_build_status(source_dir, author)["status"], UF2_STATUS_STALE
-        )
+        self.assertEqual(evaluate_uf2_build_status(source_dir, author)["status"], UF2_STATUS_STALE)
 
     def test_evaluate_uf2_build_status_missing_stamp(self):
         source_dir = self._make_source("led")
         os.remove(fm.stamp_path(source_dir))
-        self.assertEqual(
-            evaluate_uf2_build_status(source_dir)["status"], UF2_STATUS_MISSING
-        )
+        self.assertEqual(evaluate_uf2_build_status(source_dir)["status"], UF2_STATUS_MISSING)
 
     def test_firmwares_uf2_readiness_items(self):
         self._make_source("fresh")
@@ -768,9 +756,7 @@ class FirmwareManifestEdgeCaseTests(unittest.TestCase):
 
     def test_firmwares_uf2_readiness_board_fallback(self):
         self._make_source("fresh")
-        with patch.object(
-            fm, "pico_board_for_targets", side_effect=FirmwareManifestError("boom")
-        ):
+        with patch.object(fm, "pico_board_for_targets", side_effect=FirmwareManifestError("boom")):
             readiness = firmwares_uf2_readiness(self.firmwares)
         self.assertEqual(readiness["items"][0]["board"], "pico_w")
 
@@ -828,9 +814,7 @@ class FirmwareManifestEdgeCaseTests(unittest.TestCase):
         self.assertIn("Unexpected file", str(ctx.exception))
 
     def test_scan_firmwares_dir_orphan_manifest(self):
-        self._write_json(
-            os.path.join(self.firmwares, "demo_v1.0.0.manifest"), self._published()
-        )
+        self._write_json(os.path.join(self.firmwares, "demo_v1.0.0.manifest"), self._published())
         with self.assertRaises(FirmwareManifestError) as ctx:
             scan_firmwares_dir(self.firmwares)
         self.assertIn("without zip", str(ctx.exception))
@@ -869,9 +853,7 @@ class FirmwareManifestEdgeCaseTests(unittest.TestCase):
         self.assertEqual(built["data"]["description"], "Desc")
         with zipfile.ZipFile(built["zip"]) as archive:
             names = sorted(archive.namelist())
-        self.assertEqual(
-            names, ["files/lib/helper.py", "files/main.py", "payload.uf2"]
-        )
+        self.assertEqual(names, ["files/lib/helper.py", "files/main.py", "payload.uf2"])
         self.assertEqual(load_manifest(built["manifest"])["kind"], KIND_MICROPYTHON)
 
     def test_build_all_firmware_packages_replaces_existing_output(self):
@@ -895,9 +877,7 @@ class FirmwareManifestEdgeCaseTests(unittest.TestCase):
     # --- build_manifest / write_manifest ----------------------------------
 
     def _manifest_zip(self, entries=None):
-        return self._write_zip(
-            os.path.join(self.root, "demo_v1.0.0.zip"), entries or {"payload.uf2": b"UF2"}
-        )
+        return self._write_zip(os.path.join(self.root, "demo_v1.0.0.zip"), entries or {"payload.uf2": b"UF2"})
 
     def test_build_manifest_description_and_legacy_kwargs(self):
         zip_path = self._manifest_zip()

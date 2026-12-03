@@ -8,6 +8,7 @@ Registered from core ``cleep/tests/conftest.py`` via::
 
 Apps can also register the same plugin in their own conftest.
 """
+
 import pytest
 
 from cleep.libs.tests.session import TestSession

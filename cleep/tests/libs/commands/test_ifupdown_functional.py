@@ -3,11 +3,12 @@
 """Functional tests: Ifupdown ↔ /sbin/ifup, ifdown, ip (safe negative call)."""
 
 import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.ifupdown import Ifupdown
 from cleep.libs.tests.functional_helpers import setup_functional
+from cleep.libs.tests.lib import TestLib
 
 
 @pytest.mark.functional

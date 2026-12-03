@@ -1,21 +1,23 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import subprocess
-import time
 import atexit
+import subprocess
+import sys
+import time
+from threading import Event, Thread, Timer
+
 from gevent import sleep
-from threading import Timer, Thread, Event
 
 try:  # pragma: no cover
-    from Queue import Queue, Empty
+    from Queue import Empty, Queue
 except ImportError:  # pragma: no cover
     from queue import Queue, Empty  # python 3.x
-import os
-from signal import SIGKILL
+
 import logging
+import os
 import re
+from signal import SIGKILL
 
 ON_POSIX = "posix" in sys.builtin_module_names
 
@@ -52,12 +54,12 @@ def set_opts(custom_opts, default_opts):
     """
     opts = {}
 
-    env = custom_opts.get('env', {})
+    env = custom_opts.get("env", {})
     for key, default in default_opts.items():
         opts[key] = custom_opts.get(key) or default_opts.get(key)
 
     # specific case for exec_dir that should be overwritten by APP_BIN_PATH from env
-    opts['exec_dir'] = opts['exec_dir'] or env.get('APP_BIN_PATH')
+    opts["exec_dir"] = opts["exec_dir"] or env.get("APP_BIN_PATH")
 
     return opts
 
@@ -78,9 +80,9 @@ class EndlessConsole(Thread):
     """
 
     DEFAULT_OPTS = {
-        'exec_dir': None,
-        'delay': 0.2,
-        'env': {},
+        "exec_dir": None,
+        "delay": 0.2,
+        "env": {},
     }
 
     def __init__(self, command, callback, callback_end=None, opts=DEFAULT_OPTS):
@@ -229,9 +231,7 @@ class EndlessConsole(Thread):
             try:
                 self.callback(stdout, stderr)
             except Exception:
-                self.logger.exception(
-                    "Exception occured during EndlessCommand callback:"
-                )
+                self.logger.exception("Exception occured during EndlessCommand callback:")
             return True
 
         return False
@@ -253,8 +253,8 @@ class EndlessConsole(Thread):
             stderr=subprocess.PIPE,
             close_fds=ON_POSIX,
             preexec_fn=os.setsid,
-            cwd=self.__opts.get('exec_dir'),
-            env=get_env(self.__opts.get('env')),
+            cwd=self.__opts.get("exec_dir"),
+            env=get_env(self.__opts.get("env")),
         )
         self.__proc = proc
         self.__pid = proc.pid
@@ -291,13 +291,11 @@ class EndlessConsole(Thread):
             # check end of command
             if proc.returncode is not None:
                 return_code = proc.returncode
-                self.logger.debug(
-                    "Process is terminated with return code %s", proc.returncode
-                )
+                self.logger.debug("Process is terminated with return code %s", proc.returncode)
                 break
 
             # pause
-            sleep(self.__opts.get('delay', 0.2))
+            sleep(self.__opts.get("delay", 0.2))
 
         # purge queues
         self.logger.trace("Purging outputs...")
@@ -349,9 +347,7 @@ class EndlessConsole(Thread):
             try:
                 self.callback_end(return_code, self.killed)
             except Exception:
-                self.logger.exception(
-                    "Exception occured during EndlessCommand end callback:"
-                )
+                self.logger.exception("Exception occured during EndlessCommand end callback:")
 
 
 class Console:
@@ -361,8 +357,8 @@ class Console:
     """
 
     DEFAULT_OPTS = {
-        'exec_dir': None,
-        'env': {},
+        "exec_dir": None,
+        "env": {},
     }
 
     def __init__(self):
@@ -455,8 +451,8 @@ class Console:
             stderr=subprocess.PIPE,
             close_fds=ON_POSIX,
             preexec_fn=os.setsid,
-            cwd=opts.get('exec_dir'),
-            env=get_env(opts.get('env')),
+            cwd=opts.get("exec_dir"),
+            env=get_env(opts.get("env")),
         )
         pid = proc.pid
 
@@ -470,9 +466,7 @@ class Console:
             proc.poll()
             if proc.returncode is not None:
                 # command terminated
-                self.logger.trace(
-                    "Command terminated with returncode %s", proc.returncode
-                )
+                self.logger.trace("Command terminated with returncode %s", proc.returncode)
                 return_code = proc.returncode
                 self.last_return_code = return_code
                 done = True
@@ -511,18 +505,16 @@ class Console:
         except Exception:  # pragma: no cover
             pass
 
-        # make sure process is really terminated
-        #try:
+        # make sure process is really terminated
+        # try:
         #    self.logger.debug('Wait for process to stop')
         #    proc.wait(timeout=.5)
-        #except Exception as error:  # pragma: no cover
+        # except Exception as error:  # pragma: no cover
         #    self.logger.debug('Error waiting process to stop: %s', error)
         #    os.kill(pid, SIGKILL)
         if killed:
             pgid = os.getpgid(pid)
-            self.logger.debug(
-                "Timeout over, kill command for PID=%s PGID=%s", pid, pgid
-            )
+            self.logger.debug("Timeout over, kill command for PID=%s PGID=%s", pid, pgid)
             try:
                 if ON_POSIX:
                     os.killpg(pgid, SIGKILL)

@@ -1,16 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import logging
 import os
+import shutil
 import tempfile
 import unittest
-import logging
-import shutil
 from unittest.mock import Mock, patch
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.internals.cleepfilesystem import CleepFilesystem, ScopedCleepFilesystem
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -56,17 +56,9 @@ class CleepFilesystemScopedTests(unittest.TestCase):
         self.assertEqual(self.scoped.path_policy, CleepFilesystem.POLICY_WARN)
 
     def test_is_path_under(self):
-        self.assertTrue(
-            CleepFilesystem.is_path_under(
-                os.path.join(self.storage, "db.sqlite"), self.storage
-            )
-        )
+        self.assertTrue(CleepFilesystem.is_path_under(os.path.join(self.storage, "db.sqlite"), self.storage))
         self.assertTrue(CleepFilesystem.is_path_under(self.storage, self.storage))
-        self.assertFalse(
-            CleepFilesystem.is_path_under(
-                os.path.join(self.tmp, "other", "x"), self.storage
-            )
-        )
+        self.assertFalse(CleepFilesystem.is_path_under(os.path.join(self.tmp, "other", "x"), self.storage))
         self.assertTrue(CleepFilesystem.is_path_under(self.config, self.config))
 
     def test_write_inside_allowed_no_warning(self):

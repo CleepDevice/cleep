@@ -1,16 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-from cleep.libs.internals.externalbus import ExternalBus
-from cleep.libs.tests.lib import TestLib
-from cleep.exception import MissingParameter, InvalidParameter
-from cleep.common import MessageRequest, MessageResponse, PeerInfos
-from threading import Event
-import unittest
 import logging
+import os
+import unittest
+from threading import Event
 from unittest.mock import Mock, patch
+
+from cleep.common import MessageRequest, MessageResponse, PeerInfos
+from cleep.exception import InvalidParameter, MissingParameter
+from cleep.libs.internals.externalbus import ExternalBus
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -19,7 +20,7 @@ class ExternalBusTests(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(level=LOG_LEVEL, format=u'%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s')
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
 
     def tearDown(self):
         pass
@@ -40,7 +41,7 @@ class ExternalBusTests(unittest.TestCase):
             debug_enabled=debug,
             crash_report=self.crash_report,
         )
-        
+
     def test_debug_enabled(self):
         self.init_lib(debug=True)
 
@@ -67,121 +68,125 @@ class ExternalBusTests(unittest.TestCase):
 
     def test_on_message_received(self):
         self.init_lib()
-        request = MessageRequest(command='mycommand', params={'param':'value'})
+        request = MessageRequest(command="mycommand", params={"param": "value"})
 
-        self.bus.on_message_received('123-456-789', request)
+        self.bus.on_message_received("123-456-789", request)
 
-        self.on_message_received.assert_called_with('123-456-789', request)    
+        self.on_message_received.assert_called_with("123-456-789", request)
 
     def test_on_message_received_ack_command(self):
         self.init_lib()
         manual_response = Mock()
         self.bus._ExternalBus__manual_responses = {
-            '1234567890': {
-                'manual_response': manual_response
-            },
+            "1234567890": {"manual_response": manual_response},
         }
-        request = MessageRequest(event=ExternalBus.COMMAND_RESPONSE_EVENT, params={'data': 'command response'})
-        request.command_uuid = '1234567890'
+        request = MessageRequest(event=ExternalBus.COMMAND_RESPONSE_EVENT, params={"data": "command response"})
+        request.command_uuid = "1234567890"
 
-        self.bus.on_message_received('123-456-789', request)
+        self.bus.on_message_received("123-456-789", request)
 
         self.assertFalse(self.on_message_received.called)
         self.assertTrue(manual_response.called)
         call_arg = manual_response.call_args[0]
-        logging.debug('Call arg: %s' % call_arg)
-        self.assertDictEqual(call_arg[0].to_dict(), {
-            'error': False,
-            'message': '',
-            'data': 'command response',
-        })
+        logging.debug("Call arg: %s" % call_arg)
+        self.assertDictEqual(
+            call_arg[0].to_dict(),
+            {
+                "error": False,
+                "message": "",
+                "data": "command response",
+            },
+        )
         self.assertEqual(len(self.bus._ExternalBus__manual_responses), 0)
 
     def test_on_message_received_ack_command_invalid_command_uuid(self):
         self.init_lib()
         manual_response = Mock()
         self.bus._ExternalBus__manual_responses = {}
-        request = MessageRequest(event=ExternalBus.COMMAND_RESPONSE_EVENT, params={'data': 'command response'})
-        request.command_uuid = '1234567890'
+        request = MessageRequest(event=ExternalBus.COMMAND_RESPONSE_EVENT, params={"data": "command response"})
+        request.command_uuid = "1234567890"
 
-        self.bus.on_message_received('123-456-789', request)
+        self.bus.on_message_received("123-456-789", request)
 
         self.assertFalse(self.on_message_received.called)
         self.assertFalse(manual_response.called)
 
     def test_on_message_received_process_event(self):
         self.init_lib()
-        
-        request = MessageRequest(event='my.dummy.event')
-        self.bus.on_message_received('123-456-789', request)
-        
-        self.on_message_received.assert_called_with('123-456-789', request)
+
+        request = MessageRequest(event="my.dummy.event")
+        self.bus.on_message_received("123-456-789", request)
+
+        self.on_message_received.assert_called_with("123-456-789", request)
 
     def test_on_message_received_process_command(self):
-        response = MessageResponse(data='command response')
+        response = MessageResponse(data="command response")
         on_message_received = Mock(return_value=response)
         self.init_lib(on_message_received=on_message_received)
         self.bus._send_command_response_to_peer = Mock()
-        
-        request = MessageRequest(command='mycommand')
-        request.command_uuid = '666'
-        self.bus.on_message_received('123-456-789', request)
-        
-        on_message_received.assert_called_with('123-456-789', request)
+
+        request = MessageRequest(command="mycommand")
+        request.command_uuid = "666"
+        self.bus.on_message_received("123-456-789", request)
+
+        on_message_received.assert_called_with("123-456-789", request)
         self.bus._send_command_response_to_peer.assert_called_with(request, response)
 
     def test_on_message_received_process_command_invalid_response(self):
-        response = 'command response'
+        response = "command response"
         on_message_received = Mock(return_value=response)
         self.init_lib(on_message_received=on_message_received)
         self.bus._send_command_response_to_peer = Mock()
-        
-        request = MessageRequest(command='mycommand')
-        request.command_uuid = '666'
+
+        request = MessageRequest(command="mycommand")
+        request.command_uuid = "666"
         with self.assertRaises(Exception) as cm:
-            self.bus.on_message_received('123-456-789', request)
+            self.bus.on_message_received("123-456-789", request)
         self.assertEqual(str(cm.exception), 'Command response must be a MessageResponse instance not "str"')
 
     def test_on_message_received_process_command_no_command_uuid(self):
-        response = 'command response'
+        response = "command response"
         on_message_received = Mock(return_value=response)
         self.init_lib(on_message_received=on_message_received)
         self.bus._send_command_response_to_peer = Mock()
-        
-        request = MessageRequest(command='mycommand')
-        self.bus.on_message_received('123-456-789', request)
+
+        request = MessageRequest(command="mycommand")
+        self.bus.on_message_received("123-456-789", request)
 
         self.assertFalse(self.bus._send_command_response_to_peer.called)
 
     def test_send_command_response_to_peer(self):
         self.init_lib()
-        request = MessageRequest(command='mycommand')
-        request.command_uuid = '666'
-        response = MessageResponse(data='command response')
+        request = MessageRequest(command="mycommand")
+        request.command_uuid = "666"
+        response = MessageResponse(data="command response")
         self.bus._send_message = Mock()
 
         self.bus._send_command_response_to_peer(request, response)
 
         self.assertTrue(self.bus._send_message.called)
         call_arg = self.bus._send_message.call_args[0]
-        logging.debug('Call arg: %s' % call_arg)
-        self.assertDictEqual(call_arg[0].to_dict(), {
-            'device_id': None,
-            'event': ExternalBus.COMMAND_RESPONSE_EVENT,
-            'params': {
-                'error': False,
-                'message': '',
-                'data': 'command response',
+        logging.debug("Call arg: %s" % call_arg)
+        self.assertDictEqual(
+            call_arg[0].to_dict(),
+            {
+                "device_id": None,
+                "event": ExternalBus.COMMAND_RESPONSE_EVENT,
+                "params": {
+                    "error": False,
+                    "message": "",
+                    "data": "command response",
+                },
+                "sender": None,
+                "startup": False,
+                "propagate": False,
+                "to": None,
             },
-            'sender': None,
-            'startup': False,
-            'propagate': False,
-            'to': None,
-        })
+        )
 
     def test_send_message_command(self):
         self.init_lib()
-        request = MessageRequest(command='mycommand')
+        request = MessageRequest(command="mycommand")
         self.bus._send_message = Mock()
         self.bus._broadcast_message = Mock()
         manual_response = Mock()
@@ -191,15 +196,15 @@ class ExternalBusTests(unittest.TestCase):
         self.bus._send_message.assert_called_with(request)
         self.assertFalse(self.bus._broadcast_message.called)
         call_arg = self.bus._send_message.call_args[0]
-        logging.debug('Call arg: %s' % call_arg)
+        logging.debug("Call arg: %s" % call_arg)
         self.assertIsNotNone(call_arg[0].command_uuid)
         self.assertEqual(len(self.bus._ExternalBus__manual_responses), 1)
         self.assertEqual(list(self.bus._ExternalBus__manual_responses.keys())[0], call_arg[0].command_uuid)
-        
+
     def test_send_message_event(self):
         self.init_lib()
-        request = MessageRequest(event='my.dummy.event')
-        request.peer_infos = PeerInfos(uuid='666')
+        request = MessageRequest(event="my.dummy.event")
+        request.peer_infos = PeerInfos(uuid="666")
         self.bus._send_message = Mock()
         self.bus._broadcast_message = Mock()
         manual_response = Mock()
@@ -211,7 +216,7 @@ class ExternalBusTests(unittest.TestCase):
 
     def test_send_message_event_broadcast(self):
         self.init_lib()
-        request = MessageRequest(event='my.dummy.event')
+        request = MessageRequest(event="my.dummy.event")
         self.bus._send_message = Mock()
         self.bus._broadcast_message = Mock()
         manual_response = Mock()

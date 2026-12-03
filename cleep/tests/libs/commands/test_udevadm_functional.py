@@ -2,14 +2,15 @@
 # -*- coding: utf-8 -*-
 """Functional tests: Udevadm ↔ /bin/udevadm (real binary)."""
 
-import unittest
 import logging
+import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
-from cleep.libs.commands.udevadm import Udevadm
 from cleep.libs.commands.lsblk import Lsblk
+from cleep.libs.commands.udevadm import Udevadm
 from cleep.libs.tests.functional_helpers import setup_functional
+from cleep.libs.tests.lib import TestLib
 
 UDEVADM_TYPES = (
     Udevadm.TYPE_UNKNOWN,

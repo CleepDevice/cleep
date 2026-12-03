@@ -1,18 +1,20 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os, io, shutil
+import io
+import logging
+import os
+import shutil
 import sys
+import unittest
+from unittest.mock import Mock, patch
 
 import cleep.libs.internals.profileformattersbroker as profileformattersbroker
-from cleep.libs.tests.lib import TestLib
+from cleep.exception import InvalidParameter, MissingParameter
 from cleep.libs.internals.profileformatter import ProfileFormatter
 from cleep.libs.internals.rendererprofile import RendererProfile
-from cleep.exception import MissingParameter, InvalidParameter
-import unittest
-import logging
-from unittest.mock import Mock, patch
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -128,18 +130,12 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
                     fd.write("")
                 with io.open(os.path.join(app_dir, "%s.py" % app_name), "w") as fd:
                     fd.write("")
-                with io.open(
-                    os.path.join(app_dir, "%s.py" % formatter_class), "w"
-                ) as fd:
+                with io.open(os.path.join(app_dir, "%s.py" % formatter_class), "w") as fd:
                     fd.write(
                         formatter_content
                         % {
                             "formatter_class": formatter_class,
-                            "event_name": (
-                                "test.event.%s" % app_name
-                                if event_name is None
-                                else event_name
-                            ),
+                            "event_name": ("test.event.%s" % app_name if event_name is None else event_name),
                         }
                     )
         # inject fake apps root dir to import path
@@ -249,9 +245,7 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
 
         with self.assertRaises(InvalidParameter) as cm:
             self.p.register_renderer("dummymodule", {})
-        self.assertEqual(
-            cm.exception.message, 'Parameter "module_profiles" must be a list'
-        )
+        self.assertEqual(cm.exception.message, 'Parameter "module_profiles" must be a list')
 
         with self.assertRaises(InvalidParameter) as cm:
             self.p.register_renderer("dummymodule", [])
@@ -276,17 +270,13 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
 
     @patch("cleep.libs.internals.profileformattersbroker.CORE_MODULES", ["app1"])
     def test_register_renderer_best_in_app(self):
-        self._init_context(
-            event_name="test.event.test", add_apps=["app1", "app2", "app3"]
-        )
+        self._init_context(event_name="test.event.test", add_apps=["app1", "app2", "app3"])
         self.p.configure(self.bootstrap)
         self.p.register_renderer("app2", [DummyProfile])
 
         logging.debug(self.p._ProfileFormattersBroker__formatters)
         self.assertEqual(
-            self.p._ProfileFormattersBroker__formatters["test.event.test"][
-                "app2"
-            ].__class__.__name__,
+            self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
             "app2Formatter",
         )
 
@@ -299,9 +289,7 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
 
         logging.debug(self.p._ProfileFormattersBroker__formatters)
         self.assertEqual(
-            self.p._ProfileFormattersBroker__formatters["test.event.test"][
-                "app2"
-            ].__class__.__name__,
+            self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
             "app1Formatter",
         )
 
@@ -314,9 +302,7 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
 
         logging.debug(self.p._ProfileFormattersBroker__formatters)
         self.assertEqual(
-            self.p._ProfileFormattersBroker__formatters["test.event.test"][
-                "app2"
-            ].__class__.__name__,
+            self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
             "app1Formatter",
         )
 

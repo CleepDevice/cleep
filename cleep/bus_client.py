@@ -21,6 +21,7 @@ from cleep.exception import (
     InvalidParameter,
     NoMessageAvailable,
 )
+
 if TYPE_CHECKING:
     from cleep.message_bus import BusEnvelope, MessageBus
 
@@ -148,18 +149,10 @@ class BusClient(threading.Thread):
                     if bus_message["event"]:
                         bus_message["event"].set()
 
-                args[BusClient.PARAM_MANUAL_RESPONSE] = (
-                    manual_response if bus_message else None
-                )
+                args[BusClient.PARAM_MANUAL_RESPONSE] = manual_response if bus_message else None
                 if bus_message is not None:
-                    bus_message["auto_response"] = (
-                        args[BusClient.PARAM_MANUAL_RESPONSE] is None
-                    )
-            elif (
-                isinstance(message, dict)
-                and param not in message
-                and param not in params_with_default
-            ):
+                    bus_message["auto_response"] = args[BusClient.PARAM_MANUAL_RESPONSE] is None
+            elif isinstance(message, dict) and param not in message and param not in params_with_default:
                 return False, None
             else:
                 if isinstance(message, dict) and param in message:
@@ -170,9 +163,7 @@ class BusClient(threading.Thread):
     def _get_module_name(self) -> str:
         return self.__module_name
 
-    def push(
-        self, request: MessageRequest, timeout: float | None = 3.0
-    ) -> MessageResponse:
+    def push(self, request: MessageRequest, timeout: float | None = 3.0) -> MessageResponse:
         """
         Push a message to the bus and wait for a response when applicable.
 
@@ -223,30 +214,22 @@ class BusClient(threading.Thread):
             raise Exception('Parameter "request" must be MessageRequest instance')
         return self.push(request, None)
 
-    def __execute_command(
-        self, command: str, params: dict[str, Any] | None = None
-    ) -> MessageResponse:
+    def __execute_command(self, command: str, params: dict[str, Any] | None = None) -> MessageResponse:
         """Execute a command on this module without going through the bus."""
         resp = MessageResponse()
         try:
             module_function: CommandHandler = getattr(self, command)
             if module_function is not None:
-                params_ok, args = self.__check_command_parameters(
-                    module_function, params, self.__module_name
-                )
+                params_ok, args = self.__check_command_parameters(module_function, params, self.__module_name)
                 if params_ok and args is not None:
                     try:
                         resp.data = module_function(**args)
                     except Exception as error:
-                        self.logger.exception(
-                            "Exception during send_command in the same module:"
-                        )
+                        self.logger.exception("Exception during send_command in the same module:")
                         resp.error = True
                         resp.message = str(error)
                 else:
-                    self.logger.error(
-                        'Some command "%s" parameters are missing: %s', command, params
-                    )
+                    self.logger.error('Some command "%s" parameters are missing: %s', command, params)
                     resp.error = True
                     resp.message = "Some command parameters are missing"
 
@@ -257,9 +240,7 @@ class BusClient(threading.Thread):
                 self.__module_name,
             )
             resp.error = True
-            resp.message = (
-                f'Command "{command}" doesn\'t exist in "{self.__module_name}" module'
-            )
+            resp.message = f'Command "{command}" doesn\'t exist in "{self.__module_name}" module'
 
         except Exception:
             self.logger.exception("Internal error:")
@@ -287,9 +268,7 @@ class BusClient(threading.Thread):
         request.params = params
         return self.push(request, timeout)
 
-    def send_command_from_request(
-        self, request: MessageRequest, timeout: float | None = 3.0
-    ) -> MessageResponse:
+    def send_command_from_request(self, request: MessageRequest, timeout: float | None = 3.0) -> MessageResponse:
         if not isinstance(request, MessageRequest):
             raise Exception('Parameter "request" must be MessageRequest instance')
 
@@ -353,9 +332,7 @@ class BusClient(threading.Thread):
         """Deliver auto-response if the caller is still waiting."""
         if msg.get("cancelled"):
             return
-        if msg["event"] and (
-            msg["auto_response"] or (not msg["auto_response"] and resp.error)
-        ):
+        if msg["event"] and (msg["auto_response"] or (not msg["auto_response"] and resp.error)):
             msg["response"] = resp
             msg["event"].set()
 
@@ -369,9 +346,7 @@ class BusClient(threading.Thread):
             self._configure()
         except Exception:
             self.__continue = False
-            self.logger.exception(
-                'Exception during module "%s" configuration:', self.__module_name
-            )
+            self.logger.exception('Exception during module "%s" configuration:', self.__module_name)
             self.__get_crash_report().report_exception(
                 {
                     "message": f'Exception during module "{self.__module_name}" configuration',
@@ -386,9 +361,7 @@ class BusClient(threading.Thread):
         if self._waits_for_core_join():
             self.__core_join_event.wait(self.CORE_SYNC_TIMEOUT)
 
-        start_task = self.__task_factory.create_task(
-            None, self._on_start, end_callback=self.__started_callback
-        )
+        start_task = self.__task_factory.create_task(None, self._on_start, end_callback=self.__started_callback)
         start_task.start()
 
         # Inventory sets core_join here so other modules' _on_start can push
@@ -400,9 +373,7 @@ class BusClient(threading.Thread):
                 try:
                     self._on_process()
                 except Exception as error:
-                    self.logger.exception(
-                        "Critical error occured in on_process: %s", str(error)
-                    )
+                    self.logger.exception("Critical error occured in on_process: %s", str(error))
                     self.__get_crash_report().report_exception(
                         {
                             "message": f"Critical error occured in on_process: {str(error)}",
@@ -411,9 +382,7 @@ class BusClient(threading.Thread):
                     )
 
                 try:
-                    msg = self.__bus.pull(
-                        self.__module_name, timeout=_PULL_LOOP_TIMEOUT
-                    )
+                    msg = self.__bus.pull(self.__module_name, timeout=_PULL_LOOP_TIMEOUT)
                 except NoMessageAvailable:
                     continue
 
@@ -434,17 +403,13 @@ class BusClient(threading.Thread):
                     elif "event" in msg["message"]:
                         self._handle_event(msg)
                 else:  # pragma: no cover
-                    self.logger.warning(
-                        "Received message is malformed, message dropped: %s", msg
-                    )
+                    self.logger.warning("Received message is malformed, message dropped: %s", msg)
 
             except KeyboardInterrupt:  # pragma: no cover
                 break
 
             except Exception:  # pragma: no cover
-                self.logger.exception(
-                    'Fatal exception occured running module "%s":', self.__module_name
-                )
+                self.logger.exception('Fatal exception occured running module "%s":', self.__module_name)
                 self.__get_crash_report().report_exception(
                     {
                         "message": "Fatal exception occured running module",
@@ -456,9 +421,7 @@ class BusClient(threading.Thread):
         try:
             self._on_stop()
         except Exception:
-            self.logger.exception(
-                'Fatal exception occured stopping module "%s":', self.__module_name
-            )
+            self.logger.exception('Fatal exception occured stopping module "%s":', self.__module_name)
             self.__get_crash_report().report_exception(
                 {
                     "message": "Fatal exception occured stopping module",
@@ -531,10 +494,7 @@ class BusClient(threading.Thread):
                     self.__module_name,
                 )
                 resp.error = True
-                resp.message = (
-                    f'Command "{command_name}" doesn\'t exist in '
-                    f'"{self.__module_name}" module'
-                )
+                resp.message = f'Command "{command_name}" doesn\'t exist in ' f'"{self.__module_name}" module'
 
         except Exception:  # pragma: no cover
             self.logger.exception("Command is malformed:")

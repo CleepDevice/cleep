@@ -3,11 +3,12 @@
 """Functional tests: Modprobe ↔ /sbin/modprobe (safe negative call only)."""
 
 import unittest
+
 import pytest
 
-from cleep.libs.tests.lib import TestLib
 from cleep.libs.commands.modprobe import Modprobe
 from cleep.libs.tests.functional_helpers import setup_functional
+from cleep.libs.tests.lib import TestLib
 
 
 @pytest.mark.functional

@@ -11,6 +11,7 @@ from cleep.libs.configs.cleepconf import CleepConf
 from cleep.libs.tests.functional_helpers import cleep_filesystem, setup_functional
 from cleep.libs.tests.lib import TestLib
 
+
 @pytest.mark.functional
 class CleepConfFunctionalTests(unittest.TestCase):
 

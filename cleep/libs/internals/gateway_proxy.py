@@ -190,12 +190,8 @@ def build_gateway_handler(
             provided = get_header(auth_header)
             target = get_header(target_header)
         else:
-            provided = request.headers.get(auth_header) or request.headers.get(
-                auth_header.lower()
-            )
-            target = request.headers.get(target_header) or request.headers.get(
-                target_header.lower()
-            )
+            provided = request.headers.get(auth_header) or request.headers.get(auth_header.lower())
+            target = request.headers.get(target_header) or request.headers.get(target_header.lower())
         if not expected or provided != expected:
             if logger:
                 logger.warning("Gateway rejected request without valid Desktop token")

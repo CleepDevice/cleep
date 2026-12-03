@@ -1,11 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.exception import InvalidParameter, MissingParameter, CommandError
-from cleep.libs.configs.config import Config
+import io
 import os
 import re
-import io
+
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
+from cleep.libs.configs.config import Config
+
 
 class CmdlineTxt(Config):
     """
@@ -15,10 +17,10 @@ class CmdlineTxt(Config):
         https://www.raspberrypi.org/documentation/configuration/cmdline-txt.md
     """
 
-    CONF = u'/boot/cmdline.txt'
+    CONF = "/boot/cmdline.txt"
 
-    KEY_CONSOLE = u'console'
-    VALUE_CONSOLE = u'serial0,115200'
+    KEY_CONSOLE = "console"
+    VALUE_CONSOLE = "serial0,115200"
 
     def __init__(self, cleep_filesystem, backup=True):
         """
@@ -48,18 +50,18 @@ class CmdlineTxt(Config):
         """
         entries = []
 
-        results = self.find(u'(.*?)(?:=(.*?))?(?:\s|\Z)')
+        results = self.find("(.*?)(?:=(.*?))?(?:\s|\Z)")
         for group, groups in results:
-            self.logger.trace('group=%s' % group)
+            self.logger.trace("group=%s" % group)
             self.logger.trace(groups)
 
-            #add new entry
+            # add new entry
             key = groups[0]
-            value = groups[1] if len(groups)==2 else None
+            value = groups[1] if len(groups) == 2 else None
 
-            #if key not in entries.keys():
+            # if key not in entries.keys():
             #    entries[key] = []
-            #entries[key].append(value)
+            # entries[key].append(value)
             entries.append((key, value))
 
         return entries
@@ -71,21 +73,21 @@ class CmdlineTxt(Config):
         Args:
             entries (dict): dict as returned with __get_entries
         """
-        #prepare content
-        content = u''
-        #for key, values in entries.items():
+        # prepare content
+        content = ""
+        # for key, values in entries.items():
         #    for value in values:
         #        if value is None:
         #            content += u'%s ' % key
         #        else:
         #            content += u'%s=%s ' % (key, value)
-        for (key, value) in entries:
+        for key, value in entries:
             if value is None:
-                content += u'%s ' % key
+                content += "%s " % key
             else:
-                content += u'%s=%s ' % (key, value)
+                content += "%s=%s " % (key, value)
 
-        #write content
+        # write content
         fd = self._open(self.MODE_WRITE)
         fd.write(content)
         self._close()
@@ -98,7 +100,7 @@ class CmdlineTxt(Config):
             bool: True if combo exists
         """
         for entry in entries:
-            if entry[0]==key and entry[1]==value:
+            if entry[0] == key and entry[1] == value:
                 return True
 
         return False
@@ -106,7 +108,7 @@ class CmdlineTxt(Config):
     def is_console_enabled(self):
         """
         Return True if console is enabled
-        
+
         Returns:
             bool: True if console enabled
         """
@@ -122,12 +124,12 @@ class CmdlineTxt(Config):
             bool: Return True if serial enabled. False if serial already enabled
         """
         entries = self.__get_entries()
-        self.logger.trace('entries: %s' % entries)
+        self.logger.trace("entries: %s" % entries)
         if not self.__key_value_exists(self.KEY_CONSOLE, self.VALUE_CONSOLE, entries):
-            #add entry
+            # add entry
             entries.append((self.KEY_CONSOLE, self.VALUE_CONSOLE))
 
-            #save changes
+            # save changes
             self.__save_entries(entries)
 
             return True
@@ -144,23 +146,20 @@ class CmdlineTxt(Config):
         """
         entries = self.__get_entries()
         if self.__key_value_exists(self.KEY_CONSOLE, self.VALUE_CONSOLE, entries):
-            #remove value from entry values
+            # remove value from entry values
             for entry in entries:
-                if entry[0]==self.KEY_CONSOLE and entry[1]==self.VALUE_CONSOLE:
+                if entry[0] == self.KEY_CONSOLE and entry[1] == self.VALUE_CONSOLE:
                     entries.remove(entry)
                     break
-            #entries[self.KEY_CONSOLE].remove(self.VALUE_CONSOLE)
+            # entries[self.KEY_CONSOLE].remove(self.VALUE_CONSOLE)
 
-            #remove complete key if entry holds not more value
-            #if len(entries[self.KEY_CONSOLE])==0:
+            # remove complete key if entry holds not more value
+            # if len(entries[self.KEY_CONSOLE])==0:
             #    del entries[self.KEY_CONSOLE]
 
-            #save changes
+            # save changes
             self.__save_entries(entries)
 
             return True
 
         return False
-
-
-

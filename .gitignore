@@ -25,6 +25,8 @@ docs/*docs.zip
 docs/*docs.xml
 docs/source
 .vscode
+.venv/
+.pytest_cache/
 .pybuild
 debian/.debhelper
 /tmp

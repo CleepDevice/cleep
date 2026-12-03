@@ -1,10 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import logging
 import os
 import re
-import logging
+
 from gevent import sleep
+
 
 class Config:
     """
@@ -60,9 +62,7 @@ class Config:
         """
         if self.path:
             # use path value specified in constructor
-            self.logger.debug(
-                "Use path value specified in constructor (%s)", self.path
-            )
+            self.logger.debug("Use path value specified in constructor (%s)", self.path)
             return self.path
 
         # use CONF member
@@ -185,9 +185,7 @@ class Config:
         """
         # check file existence
         if not self.exists():
-            self.logger.debug(
-                "No file found (%s). Return empty result", self.__get_path()
-            )
+            self.logger.debug("No file found (%s). Return empty result", self.__get_path())
             return []
 
         results = []
@@ -212,9 +210,7 @@ class Config:
 
         return results
 
-    def find_in_string(
-        self, pattern, content, options=re.UNICODE | re.MULTILINE, remove_none=True
-    ):
+    def find_in_string(self, pattern, content, options=re.UNICODE | re.MULTILINE, remove_none=True):
         """
         Find all pattern matches in specified string. Found order is respected.
         Please note only results with subgroups are returned.
@@ -260,9 +256,7 @@ class Config:
         """
         if self.comment_tag is None:
             # no way to add comment
-            self.logger.warning(
-                "Command tag not set. Unable to add command to config file."
-            )
+            self.logger.warning("Command tag not set. Unable to add command to config file.")
             return False
         if not self.exists():
             self.logger.debug("No file found (%s)", self.__get_path())
@@ -301,9 +295,7 @@ class Config:
         """
         if self.comment_tag is None:
             # no way to add comment
-            self.logger.warning(
-                "Command tag not set. Unable to add command to config file."
-            )
+            self.logger.warning("Command tag not set. Unable to add command to config file.")
             return False
         if not self.exists():
             self.logger.debug("No file found (%s)", self.__get_path())
@@ -450,9 +442,7 @@ class Config:
 
         return count
 
-    def remove_after(
-        self, header_pattern, line_pattern, number_lines_to_delete, remove_header=True
-    ):
+    def remove_after(self, header_pattern, line_pattern, number_lines_to_delete, remove_header=True):
         """
         Remove line matching pattern after header pattern
 
@@ -497,11 +487,7 @@ class Config:
                 # number of line to delete reached, stop
                 self.logger.debug("Number of line reached, stop statement")
                 break
-            elif (
-                start
-                and self.comment_tag is not None
-                and line.strip().startswith(self.comment_tag)
-            ):
+            elif start and self.comment_tag is not None and line.strip().startswith(self.comment_tag):
                 # commented line
                 pass
             elif start and re.match(line_pattern, line):
