@@ -340,6 +340,27 @@ class CriticalResourcesTests(unittest.TestCase):
         self.c.register("mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,))
         self.assertEqual(self.c.resources[AUDIO_CAPTURE]["reclaim_module"], "mic")
 
+    def test_schedule_next_skips_held_permanent_resource(self):
+        self.c.register("mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,))
+        events_count = len(self.events)
+
+        self.c._schedule_next_locked()
+
+        self.assertEqual(self.c.resources[AUDIO_CAPTURE]["holder"], "mic")
+        self.assertEqual(len(self.events), events_count)
+
+    def test_schedule_next_does_not_reclaim_resource_with_waiters(self):
+        self.c.register("mic", self._handlers("mic"), permanent_resources=(AUDIO_CAPTURE,))
+        state = self.c.resources[AUDIO_CAPTURE]
+        state["holder"] = None
+        state["wait_queue"] = [(int(ResourcePriority.NORMAL), 1, "unknown-session")]
+        events_count = len(self.events)
+
+        self.c._schedule_next_locked()
+
+        self.assertIsNone(state["holder"])
+        self.assertEqual(len(self.events), events_count)
+
     def test_get_status_with_waiter(self):
         self.c.register("a", self._handlers("a"))
         self.c.register("b", self._handlers("b"))

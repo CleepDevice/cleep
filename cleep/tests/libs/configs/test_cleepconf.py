@@ -7,7 +7,7 @@ import os
 import unittest
 from configparser import ConfigParser
 from pprint import pprint
-from unittest.mock import ANY, Mock
+from unittest.mock import ANY, Mock, patch
 from uuid import UUID
 
 from cleep.exception import CommandError, InvalidParameter, MissingParameter
@@ -250,3 +250,36 @@ class CleepConfTests(unittest.TestCase):
         device_uuid = self.rc.get_device_uuid()
         self.assertIsNotNone(device_uuid)
         UUID(device_uuid)
+
+    def test_normalize_uuid(self):
+        normalize = CleepConf._CleepConf__normalize_uuid
+
+        self.assertIsNone(normalize(None))
+        self.assertIsNone(normalize("   "))
+        self.assertIsNone(normalize("None"))
+        self.assertIsNone(normalize("null"))
+        self.assertIsNone(normalize("(None)"))
+        self.assertEqual(normalize("'abc'"), "abc")
+        self.assertEqual(normalize(" 11111111-2222 "), "11111111-2222")
+
+    def test_get_device_uuid_generates_general_section_when_missing(self):
+        conf = ConfigParser()
+        conf.read(self.FILE_NAME)
+        conf.remove_section("general")
+        with open(self.FILE_NAME, "w") as fp:
+            conf.write(fp)
+
+        device_uuid = self.rc.get_device_uuid()
+
+        self.assertIsNotNone(device_uuid)
+        UUID(device_uuid)
+
+    def test_get_device_uuid_missing_option(self):
+        conf = ConfigParser()
+        conf.read(self.FILE_NAME)
+        conf.remove_option("general", "uuid")
+        with open(self.FILE_NAME, "w") as fp:
+            conf.write(fp)
+
+        with patch.object(self.rc, "_CleepConf__ensure_device_uuid", return_value=False):
+            self.assertIsNone(self.rc.get_device_uuid())

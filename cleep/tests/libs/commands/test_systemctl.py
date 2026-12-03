@@ -464,6 +464,11 @@ class SystemctlTests(unittest.TestCase):
 
         self.assertIsNone(result)
 
+    def test__parse_datetime_without_timezone(self):
+        result = self.lib._Systemctl__parse_datetime("2024-01-02 03:04:05")
+
+        self.assertEqual(result, datetime.datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc))
+
     def test__parse_datetime_default_value(self):
         result = self.lib._Systemctl__parse_datetime("hello world", "default")
 

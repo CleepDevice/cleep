@@ -57,3 +57,23 @@ class IfconfigTests(unittest.TestCase):
         self.assertEqual(interfaces["eth0"]["ipv4"], "192.168.1.10")
         self.assertEqual(interfaces["eth0"]["gateway_ipv4"], "192.168.1.1")
         self.assertEqual(interfaces["eth0"]["mac"], "aa:bb:cc:dd:ee:ff")
+
+    @patch("cleep.libs.commands.ifconfig.netifaces")
+    def test_get_configurations_with_ipv6_gateway(self, mock_netifaces):
+        mock_netifaces.AF_LINK = 17
+        mock_netifaces.AF_INET = 2
+        mock_netifaces.AF_INET6 = 10
+        mock_netifaces.interfaces.return_value = ["eth0"]
+        mock_netifaces.ifaddresses.return_value = {
+            17: [{"addr": "aa:bb:cc:dd:ee:ff"}],
+            10: [{"addr": "fe80::1", "mask": "ffff:ffff:ffff:ffff::"}],
+        }
+        mock_netifaces.gateways.return_value = {
+            10: [("fe80::ffff", "eth0", True)],
+        }
+
+        interfaces = self.i.get_configurations()
+
+        self.assertEqual(interfaces["eth0"]["ipv6"], "fe80::1")
+        self.assertEqual(interfaces["eth0"]["gateway_ipv6"], "fe80::ffff")
+        self.assertIsNone(interfaces["eth0"]["gateway_ipv4"])

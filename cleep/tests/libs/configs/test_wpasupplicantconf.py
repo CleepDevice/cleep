@@ -223,6 +223,13 @@ GD      Grenada"""
         self.assertEqual(str(cm.exception), 'Invalid country code "france" specified')
 
     def test_set_country_alpha2(self):
+        self.w._WpaSupplicantConf__get_configuration_files = Mock(
+            return_value={
+                "wlan0": "wpa_supplicant-wlan0.conf",
+                "wlan1": "wpa_supplicant-wlan1.conf",
+                "default": "wpa_supplicant.conf",
+            }
+        )
         self.fs.read_data.return_value = self.COUNTRY_SAMPLE.split("\n")
         self.w.add_lines = Mock(return_value=True)
         self.w.replace_line = Mock(return_value=False)

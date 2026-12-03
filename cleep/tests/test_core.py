@@ -25,6 +25,7 @@ from cleep.core import (
 from cleep.exception import InvalidParameter, MissingParameter, NoMessageAvailable
 from cleep.libs.drivers.driver import Driver
 from cleep.libs.internals.rendererprofile import RendererProfile
+from cleep.libs.internals.resource_catalog import make_session
 from cleep.libs.internals.taskfactory import TaskFactory
 from cleep.libs.tests.common import get_log_level
 from cleep.libs.tests.lib import TestLib
@@ -357,6 +358,16 @@ class TestsCleep(unittest.TestCase):
         with self.assertRaises(InvalidParameter) as cm:
             self.r._set_config_field("dummy", "hello world")
         self.assertEqual(str(cm.exception), 'Parameter "dummy" doesn\'t exist in config')
+
+    def test_ensure_config_keys(self):
+        self._init_context(default_config=self.DEFAULT_CONFIG, current_config=self.DEFAULT_CONFIG)
+
+        self.r._ensure_config_keys({"key": "ignored", "missingkey": "default"})
+
+        config = self.r._get_config()
+        self.assertEqual(config["key"], self.DEFAULT_CONFIG["key"])
+        self.assertEqual(config["missingkey"], "default")
+        self.assertTrue(self.cleep_filesystem.write_json.called)
 
     def test_sentry_with_dsn(self):
         self._init_context(with_sentry=True)
@@ -1058,6 +1069,104 @@ class TestsCleepModule(unittest.TestCase):
             cleepdoc_mock.return_value.is_command_doc_valid.assert_called_with(self.r.__class__.my_command, False)
             self.assertDictEqual(result, {"my_command": "command validity"})
 
+    def test_load_class_from_disk_for_doc_check_not_an_app(self):
+        self._init_context()
+
+        result = self.r._CleepModule__load_class_from_disk_for_doc_check()
+
+        self.assertIs(result, DummyCleepModule)
+
+    def test_load_class_from_disk_for_doc_check_reloads_from_disk(self):
+        self._init_context()
+        spec = Mock()
+        fresh_module = Mock()
+        fresh_module.DummyCleepModule = "fresh class"
+
+        with (
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch("inspect.getfile", return_value="/apps/dummy/dummy.pyc"),
+            patch("importlib.util.spec_from_file_location", return_value=spec) as spec_mock,
+            patch("importlib.util.module_from_spec", return_value=fresh_module) as module_mock,
+        ):
+            result = self.r._CleepModule__load_class_from_disk_for_doc_check()
+
+        self.assertEqual(result, "fresh class")
+        # .pyc is converted to source path
+        self.assertEqual(spec_mock.call_args[0][1], "/apps/dummy/dummy.py")
+        self.assertTrue(spec_mock.call_args[0][0].startswith("_cleep_doccheck_DummyCleepModule_"))
+        module_mock.assert_called_once_with(spec)
+        spec.loader.exec_module.assert_called_once_with(fresh_module)
+
+    def test_load_class_from_disk_for_doc_check_source_path_kept(self):
+        self._init_context()
+        spec = Mock()
+
+        with (
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch("inspect.getfile", return_value="/apps/dummy/dummy.py"),
+            patch("importlib.util.spec_from_file_location", return_value=spec) as spec_mock,
+            patch("importlib.util.module_from_spec", return_value=Mock()),
+        ):
+            self.r._CleepModule__load_class_from_disk_for_doc_check()
+
+        self.assertEqual(spec_mock.call_args[0][1], "/apps/dummy/dummy.py")
+
+    def test_load_class_from_disk_for_doc_check_no_spec_falls_back(self):
+        self._init_context()
+
+        with (
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch("inspect.getfile", return_value="/apps/dummy/dummy.py"),
+            patch("importlib.util.spec_from_file_location", return_value=None),
+        ):
+            result = self.r._CleepModule__load_class_from_disk_for_doc_check()
+
+        self.assertIs(result, DummyCleepModule)
+
+    def test_load_class_from_disk_for_doc_check_no_loader_falls_back(self):
+        self._init_context()
+        spec = Mock()
+        spec.loader = None
+
+        with (
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch("inspect.getfile", return_value="/apps/dummy/dummy.py"),
+            patch("importlib.util.spec_from_file_location", return_value=spec),
+        ):
+            result = self.r._CleepModule__load_class_from_disk_for_doc_check()
+
+        self.assertIs(result, DummyCleepModule)
+
+    def test_load_class_from_disk_for_doc_check_exec_failure_falls_back(self):
+        self._init_context()
+        spec = Mock()
+        spec.loader.exec_module.side_effect = Exception("Test exception")
+
+        with (
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch("inspect.getfile", return_value="/apps/dummy/dummy.py"),
+            patch("importlib.util.spec_from_file_location", return_value=spec),
+            patch("importlib.util.module_from_spec", return_value=Mock()),
+        ):
+            result = self.r._CleepModule__load_class_from_disk_for_doc_check()
+
+        self.assertIs(result, DummyCleepModule)
+
+    def test_check_documentation_uses_disk_class(self):
+        self._init_context()
+        disk_class = Mock()
+
+        with (
+            patch("cleep.core.CleepDoc") as cleepdoc_mock,
+            patch.object(self.r, "_CleepModule__load_class_from_disk_for_doc_check", return_value=disk_class),
+        ):
+            cleepdoc_mock.return_value.is_command_doc_valid.return_value = "valid"
+
+            result = self.r.check_documentation(with_details=True)
+
+        cleepdoc_mock.return_value.is_command_doc_valid.assert_called_with(disk_class.my_command, True)
+        self.assertDictEqual(result, {"my_command": "valid"})
+
     def test_send_command_advanced(self):
         self._init_context()
         resp = MessageResponse(error=False, data="response string", message="")
@@ -1207,6 +1316,16 @@ class DummyCleepResources(CleepResources):
         pass
 
 
+class DummyPermanentCleepResources(DummyCleepResources):
+    MODULE_NAME = "dummypermanentresources"
+
+    MODULE_RESOURCES = {
+        "audio.playback": {"permanent": False},
+        "audio.capture": {"permanent": True},
+        "audio.other": None,
+    }
+
+
 class TestsCleepResources(unittest.TestCase):
 
     DEFAULT_CONFIG = {
@@ -1315,6 +1434,137 @@ class TestsCleepResources(unittest.TestCase):
         self.r._get_resources()
 
         self.critical_resources.get_resources.assert_called_with()
+
+    def test_release_resource_session(self):
+        self._init_context()
+        session = make_session("dummycleepresources", "audio.playback")
+
+        result = self.r._release_resource_session(session)
+
+        self.critical_resources.release.assert_called_once_with(session)
+        self.assertEqual(result, self.critical_resources.release.return_value)
+
+    def test_register_resources_without_permanent(self):
+        self._init_context()
+
+        register = self.critical_resources.register
+        register.assert_called_once()
+        self.assertEqual(register.call_args[0][0], "dummycleepresources")
+        self.assertEqual(register.call_args[1]["permanent_resources"], ())
+        handlers = register.call_args[0][1]
+        self.assertEqual(set(handlers.keys()), {"on_granted", "on_revoke_requested", "on_revoked", "on_denied"})
+
+    def test_register_resources_with_permanent(self):
+        self._init_context()
+        self.critical_resources.register.reset_mock()
+
+        r = DummyPermanentCleepResources(self.bootstrap, debug_enabled=False)
+        self.addCleanup(_stop_module, r)
+
+        self.critical_resources.register.assert_called_once()
+        self.assertEqual(self.critical_resources.register.call_args[0][0], "dummypermanentresources")
+        self.assertEqual(self.critical_resources.register.call_args[1]["permanent_resources"], ("audio.capture",))
+
+    def test_register_resources_permanent_conflict_retries_without_permanent(self):
+        self._init_context()
+        self.critical_resources.register.reset_mock()
+        self.critical_resources.register.side_effect = [
+            Exception('Resource "audio.capture" already has permanent module "other"'),
+            None,
+        ]
+
+        with patch("cleep.core.CrashReport.manual_report") as manual_report:
+            r = DummyPermanentCleepResources(self.bootstrap, debug_enabled=False)
+        self.addCleanup(_stop_module, r)
+
+        self.assertEqual(self.critical_resources.register.call_count, 2)
+        first, second = self.critical_resources.register.call_args_list
+        self.assertEqual(first[1]["permanent_resources"], ("audio.capture",))
+        self.assertEqual(second[1]["permanent_resources"], ())
+        self.assertEqual(second[0][0], "dummypermanentresources")
+        manual_report.assert_called_once_with(
+            "Critical resource permanent conflict",
+            {
+                "module": "dummypermanentresources",
+                "permanent_resources": ["audio.capture"],
+                "error": ANY,
+            },
+        )
+
+    def test_register_resources_permanent_conflict_without_crash_report(self):
+        self._init_context()
+        r = DummyPermanentCleepResources(self.bootstrap, debug_enabled=False)
+        self.addCleanup(_stop_module, r)
+        r.crash_report = None
+        self.critical_resources.register.reset_mock()
+        self.critical_resources.register.side_effect = [Exception("already has permanent module x"), None]
+
+        r._CleepResources__register_resources()
+
+        self.assertEqual(self.critical_resources.register.call_count, 2)
+        self.assertEqual(self.critical_resources.register.call_args_list[-1][1]["permanent_resources"], ())
+
+    def test_register_resources_other_error_raised(self):
+        self._init_context()
+        self.critical_resources.register.reset_mock()
+        self.critical_resources.register.side_effect = Exception("boom")
+
+        with self.assertRaises(Exception) as cm:
+            DummyPermanentCleepResources(self.bootstrap, debug_enabled=False)
+
+        self.assertEqual(str(cm.exception), "boom")
+        self.assertEqual(self.critical_resources.register.call_count, 1)
+
+    def test_on_resource_granted(self):
+        self._init_context()
+        self.r._resource_acquired = Mock()
+        session = make_session("dummycleepresources", ["audio.playback", "audio.capture"])
+
+        self.r._on_resource_granted(session)
+
+        self.assertEqual(self.r._CleepResources__resource_sessions[session.session_id], session)
+        self.assertEqual(self.r._resource_acquired.call_args_list, [(("audio.playback",),), (("audio.capture",),)])
+
+    def test_on_resource_revoke_requested(self):
+        self._init_context()
+        self.r._resource_needs_to_be_released = Mock()
+        session = make_session("othermodule", ["audio.playback", "audio.capture"])
+
+        self.r._on_resource_revoke_requested(session)
+
+        self.assertEqual(
+            self.r._resource_needs_to_be_released.call_args_list,
+            [(("audio.playback",),), (("audio.capture",),)],
+        )
+
+    def test_on_resource_revoked(self):
+        self._init_context()
+        self.r._resource_needs_to_be_released = Mock()
+        session = make_session("dummycleepresources", "audio.playback")
+        self.r._CleepResources__resource_sessions[session.session_id] = session
+
+        self.r._on_resource_revoked(session, forced=True)
+
+        self.assertNotIn(session.session_id, self.r._CleepResources__resource_sessions)
+        self.r._resource_needs_to_be_released.assert_called_once_with("audio.playback")
+
+    def test_on_resource_revoked_unknown_session(self):
+        self._init_context()
+        self.r._resource_needs_to_be_released = Mock()
+        session = make_session("dummycleepresources", "audio.playback")
+
+        self.r._on_resource_revoked(session)
+
+        self.r._resource_needs_to_be_released.assert_called_once_with("audio.playback")
+
+    def test_on_resource_denied(self):
+        self._init_context()
+        session = make_session("dummycleepresources", "audio.playback")
+
+        with patch.object(self.r.logger, "warning") as warn:
+            self.r._on_resource_denied(session, reason="busy")
+
+        warn.assert_called_once_with("Resource acquire denied for %s (%s)", ("audio.playback",), "busy")
 
 
 class DummyCleepRenderer(CleepRenderer):
@@ -1444,6 +1694,15 @@ class TestsCleepRenderer(unittest.TestCase):
             self.assertEqual(str(cm.exception), 'RENDERER_PROFILES is not defined in "CleepRenderer"')
         finally:
             _r.RENDERER_PROFILES = original_profiles
+
+    def test_get_renderer_config_profiles_not_a_list(self):
+        self._init_context()
+
+        with patch.object(DummyCleepRenderer, "RENDERER_PROFILES", (RendererProfile,)):
+            with self.assertRaises(Exception) as cm:
+                self.r._get_renderer_config()
+
+        self.assertEqual(str(cm.exception), 'RENDERER_PROFILES must be a list in "DummyCleepRenderer"')
 
     def test_render(self):
         self._init_context()
@@ -1659,6 +1918,26 @@ class TestsCleepRemoteAccessModule(unittest.TestCase):
         self._init_context()
 
         self.assertIsNone(self.r.get_remote_url_refresh())
+
+    def test_init_ensures_gateway_token_key_when_config_file(self):
+        self._init_context()
+        self.bootstrap["cleep_filesystem"].read_json.return_value = {}
+
+        class DummyConfiguredRemoteAccess(DummyCleepRemoteAccessModule):
+            MODULE_CONFIG_FILE = "test.conf"
+            DEFAULT_CONFIG = {}
+
+        with patch.object(CleepRemoteAccessModule, "_ensure_config_keys") as ensure_mock:
+            r = DummyConfiguredRemoteAccess(self.bootstrap, debug_enabled=False)
+        self.addCleanup(_stop_module, r)
+
+        ensure_mock.assert_called_once_with({"gatewaytoken": None})
+
+    def test_init_skips_gateway_token_key_without_config_file(self):
+        with patch.object(CleepRemoteAccessModule, "_ensure_config_keys") as ensure_mock:
+            self._init_context()
+
+        ensure_mock.assert_not_called()
 
     def test_get_gateway_access_without_config_returns_none(self):
         # Dummy has no config file / gatewaytoken field

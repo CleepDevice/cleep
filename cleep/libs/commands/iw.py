@@ -70,10 +70,6 @@ class Iw(AdvancedConsole):
                 current_entry = {"interface": groups[0], "network": None}
                 entries[groups[0]] = current_entry
 
-            elif group.startswith("ssid") and current_entry is not None:
-                # pylint: disable=E1137
-                current_entry["network"] = groups[0]
-
         # save adapters
         self.adapters = entries
 

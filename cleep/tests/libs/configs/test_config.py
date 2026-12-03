@@ -6,6 +6,7 @@ import logging
 import os
 import unittest
 from pprint import pformat
+from unittest.mock import patch
 
 from cleep.exception import CommandError, InvalidParameter, MissingParameter
 from cleep.libs.configs.config import Config
@@ -43,6 +44,9 @@ key=value
 
     def test_no_backup_file_created(self):
         self.assertFalse(os.path.exists("%s.backup.conf" % self.FILE_NAME))
+
+    def test_restore_backup_disabled(self):
+        self.assertFalse(self.c.restore_backup())
 
 
 class ConfigTestsWithBackup(unittest.TestCase):
@@ -319,3 +323,71 @@ key2=value2"""
     def test_add_file_not_found(self):
         os.remove(self.path)
         self.assertFalse(self.c.add("test"), "Should returns false if file not found")
+
+    def test_restore_backup_no_backup_file(self):
+        os.remove("%s.backup.conf" % self.FILE_NAME.replace(".conf", ""))
+        self.assertFalse(self.c.restore_backup())
+
+    def test_open_read_file_not_found(self):
+        os.remove(self.path)
+        with self.assertRaises(Exception) as cm:
+            self.c._open()
+        self.assertTrue(str(cm.exception).endswith("file does not exist"))
+
+    def test_write_failure(self):
+        with patch.object(self.fs, "open", side_effect=Exception("open failed")):
+            self.assertFalse(self.c._write("content"))
+
+    def test_find_in_string_keep_none(self):
+        res = self.c.find_in_string("(a)|(b)", "b", remove_none=False)
+        self.assertEqual(res, [("b", (None, "b"))])
+
+    def test_remove_invalid_params(self):
+        with self.assertRaises(Exception) as cm:
+            self.c.remove(666)
+        self.assertEqual(str(cm.exception), "Content parameter must be a string")
+
+    def test_remove_lines_invalid_params(self):
+        with self.assertRaises(Exception) as cm:
+            self.c.remove_lines("line")
+        self.assertEqual(str(cm.exception), "Removes parameter must be list of string")
+
+    def test_remove_pattern_write_failure(self):
+        with patch.object(Config, "_write", return_value=False):
+            self.assertEqual(self.c.remove_pattern("^key\\d+=value\\d+$"), 0)
+
+    def test_remove_after_skip_commented_line(self):
+        with io.open(self.path, "w") as f:
+            f.write("[section]\n# key1=value1\nkey2=value2\nkey3=value3\n")
+        self.assertEqual(self.c.remove_after("^\\[section\\]$", "^key\\d+=value\\d+$", 3), 3)
+        content = "".join(self.c.get_content())
+        self.assertIn("# key1=value1", content)
+        self.assertNotIn("key2=value2", content)
+        self.assertNotIn("[section]", content)
+
+    def test_remove_after_header_not_found(self):
+        original_content = "".join(self.c.get_content())
+
+        self.assertEqual(self.c.remove_after("^unknown$", "^key\\d+=value\\d+$", 2), 0)
+        self.assertEqual("".join(self.c.get_content()), original_content)
+
+    def test_remove_after_write_failure(self):
+        with patch.object(Config, "_write", return_value=False):
+            self.assertEqual(self.c.remove_after("^#.*$", "^key\\d+=value\\d+$", 2), 0)
+
+    def test_replace_line_invalid_pattern_type(self):
+        with self.assertRaises(Exception) as cm:
+            self.c.replace_line(666, "test")
+        self.assertEqual(str(cm.exception), 'Parameter "pattern" must be a string')
+
+    def test_replace_line_not_found(self):
+        self.assertFalse(self.c.replace_line("^unknown$", "test"))
+
+    def test_add_lines_beginning_with_carriage_return(self):
+        self.assertTrue(self.c.add_lines(["key666=value666\n"], False))
+        self.assertEqual(self.c.get_content()[0], "key666=value666\n")
+
+    def test_add_beginning_with_carriage_return(self):
+        self.assertTrue(self.c.add("# code to prepend\n", False))
+        self.assertEqual(self.c.get_content()[0].strip(), "# code to prepend")
+        self.assertEqual(self.c.get_content()[1].strip(), "#this is a comment")

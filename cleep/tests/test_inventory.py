@@ -6,6 +6,7 @@ import logging
 import os
 import shutil
 import sys
+import tempfile
 import time
 import unittest
 import warnings
@@ -14,7 +15,7 @@ from types import ModuleType
 from unittest.mock import Mock, patch
 
 from cleep.exception import InvalidParameter
-from cleep.inventory import Inventory
+from cleep.inventory import Inventory, resolve_app_filename
 from cleep.libs.internals.taskfactory import TaskFactory
 from cleep.libs.tests.common import get_log_level
 from cleep.libs.tests.lib import TestLib
@@ -1202,3 +1203,145 @@ class %(module_name)s(%(inherit)s):
         self.assertTrue(self.i.get_auth_enabled())
         self.i.set_auth_enabled(False)
         self.assertFalse(self.i.get_auth_enabled())
+
+    def test_resolve_app_filename_conventional(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            open(os.path.join(tmp, "myapp.py"), "w").close()
+            self.assertEqual(resolve_app_filename(tmp, "myapp"), "myapp")
+
+    def test_resolve_app_filename_uses_app_filename(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "__init__.py"), "w") as fd:
+                fd.write('APP_FILENAME = "custom"\n')
+            open(os.path.join(tmp, "custom.py"), "w").close()
+            self.assertEqual(resolve_app_filename(tmp, "myapp"), "custom")
+
+    def test_resolve_app_filename_falls_back_to_conventional(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "__init__.py"), "w") as fd:
+                fd.write('APP_FILENAME = "missing"\n')
+            open(os.path.join(tmp, "myapp.py"), "w").close()
+            self.assertEqual(resolve_app_filename(tmp, "myapp"), "myapp")
+
+    def test_resolve_app_filename_init_unreadable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            open(os.path.join(tmp, "__init__.py"), "w").close()
+            open(os.path.join(tmp, "myapp.py"), "w").close()
+            real_open = open
+
+            def fake_open(path, *args, **kwargs):
+                if str(path).endswith("__init__.py"):
+                    raise OSError("denied")
+                return real_open(path, *args, **kwargs)
+
+            with patch("builtins.open", side_effect=fake_open):
+                self.assertEqual(resolve_app_filename(tmp, "myapp"), "myapp")
+
+    def test_resolve_app_filename_not_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(resolve_app_filename(tmp, "myapp"))
+            with open(os.path.join(tmp, "__init__.py"), "w") as fd:
+                fd.write('APP_FILENAME = "other"\n')
+            self.assertIsNone(resolve_app_filename(tmp, "myapp"))
+
+    def test_waits_for_core_join(self):
+        self._init_context()
+        self.assertFalse(self.i._waits_for_core_join())
+
+    def test_on_bus_ready_sets_core_join_event(self):
+        core_join_event = Event()
+        self._init_context(core_join_event=core_join_event)
+        self.assertFalse(core_join_event.is_set())
+
+        self.i._on_bus_ready()
+
+        self.assertTrue(core_join_event.is_set())
+
+    def test_ensure_module_brokers_load_exceptions(self):
+        self._init_context()
+        self.events_broker.load_module_events.side_effect = Exception("events boom")
+        self.formatters_broker.load_module_formatters.side_effect = Exception("formatters boom")
+
+        # must not raise
+        self.i._Inventory__ensure_module_brokers("module1")
+
+        self.events_broker.load_module_events.assert_called_once_with("module1")
+        self.formatters_broker.load_module_formatters.assert_called_once_with("module1")
+
+    def test_ensure_module_brokers_success(self):
+        self._init_context()
+
+        self.i._Inventory__ensure_module_brokers("module1")
+
+        self.events_broker.load_module_events.assert_called_once_with("module1")
+        self.formatters_broker.load_module_formatters.assert_called_once_with("module1")
+
+    @patch("cleep.inventory.CORE_MODULES", [])
+    def test_reload_modules_invalidate_config_cache_failure(self):
+        self._init_context(configured_modules=["module1"])
+        self.i._load_modules()
+        self.i.apps_updated_event = Mock()
+
+        with patch("cleep.rpcserver.invalidate_config_cache", side_effect=Exception("cache boom")):
+            self.i.reload_modules()
+
+        self.assertTrue(self.i.apps_updated_event.send.called)
+
+    @patch("cleep.inventory.CORE_MODULES", [])
+    def test_load_modules_skips_module_without_app_file(self):
+        self._init_context(configured_modules=["module1"])
+        no_app_dir = os.path.join(self._modules_dir(), "module4")
+        os.mkdir(no_app_dir)
+        with io.open(os.path.join(no_app_dir, "__init__.py"), "w") as fd:
+            fd.write("")
+
+        self.i._load_modules()
+
+        self.assertNotIn("module4", self.i.modules)
+        self.assertIn("module1", self.i.modules)
+
+    @patch("cleep.inventory.CORE_MODULES", [])
+    def test_load_modules_join_timeout(self):
+        self._init_context(configured_modules=["module1"])
+        Inventory.MODULES_SYNC_TIMEOUT = 0.0
+
+        with patch.object(self.i.logger, "error") as log_error:
+            self.i._load_modules()
+
+        self.assertTrue(any("join timed out" in call[0][0] for call in log_error.call_args_list))
+        self.assertTrue(self.i.is_module_loaded("module1"))
+
+    @patch("cleep.inventory.CORE_MODULES", [])
+    def test_load_modules_join_event_wait_false(self):
+        self._init_context(configured_modules=["module1"])
+        timeout_event = Mock()
+        timeout_event.wait.return_value = False
+
+        with patch.object(self.i.logger, "error") as log_error:
+            self.i._Inventory__module_join_events.append(timeout_event)
+            self.i._load_modules()
+
+        timeout_event.wait.assert_called()
+        self.assertTrue(any("join timed out" in call[0][0] for call in log_error.call_args_list))
+
+    @patch("cleep.inventory.CORE_MODULES", [])
+    def test_get_module_infos_config_exception(self):
+        self._init_context(configured_modules=["module1"], mod1_exception=True)
+        self.i._load_modules()
+
+        infos = self.i.get_module_infos("module1")
+
+        self.assertEqual(infos["config"], {})
+
+    @patch("cleep.inventory.CORE_MODULES", [])
+    def test_get_module_infos_without_config(self):
+        self._init_context(configured_modules=["module1"])
+        self.i._load_modules()
+        instance = self.i._Inventory__modules_instances["module1"]
+
+        with patch.object(instance, "get_module_config") as get_config:
+            infos = self.i.get_module_infos("module1", with_config=False)
+
+        get_config.assert_not_called()
+        self.assertEqual(infos["config"], {})
+        self.assertIn("events", infos)

@@ -50,3 +50,20 @@ class IwTests(unittest.TestCase):
         for adapter, values in adapters.items():
             self.assertTrue("interface" in values)
             self.assertTrue("network" in values)
+
+    def test_get_adapters_with_connected_network(self):
+        self.i.command = Mock(return_value={"stdout": OUTPUT + ["                ssid MyNetwork "], "returncode": 0})
+
+        adapters = self.i.get_adapters()
+
+        self.assertEqual(adapters["wlan0"]["interface"], "wlan0")
+        self.assertEqual(adapters["wlan0"]["network"], "MyNetwork")
+
+    def test_get_adapters_ssid_without_interface_ignored(self):
+        self.i.command = Mock(
+            return_value={"stdout": ["                ssid Orphan ", "        Interface wlan0 "], "returncode": 0}
+        )
+
+        adapters = self.i.get_adapters()
+
+        self.assertEqual(adapters, {"wlan0": {"interface": "wlan0", "network": None}})

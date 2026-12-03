@@ -45,11 +45,14 @@ ctl.!default {
 
         e = EtcAsoundConf
         e.CONF = self.FILE_NAME
+        e.ASOUND_STATE = "%s.state" % self.FILE_NAME
         self.e = e(self.fs)
 
     def tearDown(self):
         if os.path.exists("%s" % self.FILE_NAME):
             os.remove("%s" % self.FILE_NAME)
+        if os.path.exists("%s.state" % self.FILE_NAME):
+            os.remove("%s.state" % self.FILE_NAME)
 
     def test_get_raw_configuration(self):
         conf = self.e.get_raw_configuration()

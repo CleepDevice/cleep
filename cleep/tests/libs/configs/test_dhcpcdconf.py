@@ -127,6 +127,11 @@ class dhcpcdConfTests_validConf(unittest.TestCase):
         TestLib()
         logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
 
+        # Config.exists() checks real path; keep unit tests host-independent.
+        self._exists_patcher = patch("cleep.libs.configs.config.os.path.exists", return_value=True)
+        self._exists_patcher.start()
+        self.addCleanup(self._exists_patcher.stop)
+
         self.fs = Mock()
         self.fs.open.return_value = FileDescriptorMock(content=VALID_CONF)
         self.d = DhcpcdConf(self.fs, backup=False)
@@ -309,6 +314,10 @@ class dhcpcdConfTests_profileConf(unittest.TestCase):
     def setUp(self):
         TestLib()
         logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
+
+        self._exists_patcher = patch("cleep.libs.configs.config.os.path.exists", return_value=True)
+        self._exists_patcher.start()
+        self.addCleanup(self._exists_patcher.stop)
 
         self.fs = Mock()
         self.fs.open.return_value = FileDescriptorMock(content=PROFILE_CONF)

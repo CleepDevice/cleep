@@ -96,3 +96,24 @@ class LsblkTests(unittest.TestCase):
         self.l.get_devices_infos()
         self.l.get_devices_infos()
         self.assertEqual(self.l.command.call_count, 1, "Cache seems to not be used")
+
+    def test_ignore_non_disk_and_orphan_partitions(self):
+        self.l.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "returncode": 0,
+                "stdout": [
+                    "loop0 7:0 loop 0 4096 1 /snap/core 128 ",
+                    "sda1 8:1 part 0 1000 0 /orphan 128 ",
+                ]
+                + LSBLK_STDOUT,
+                "stderr": [],
+            }
+        )
+
+        drives = self.l.get_drives()
+        partitions = self.l.get_partitions()
+
+        self.assertEqual(list(drives.keys()), ["mmcblk0"])
+        self.assertEqual(sorted(partitions.keys()), ["mmcblk0p1", "mmcblk0p2"])

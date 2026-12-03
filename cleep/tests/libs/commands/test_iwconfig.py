@@ -62,3 +62,21 @@ class IwconfigTests(unittest.TestCase):
         if len(interfaces) > 0:
             interface = interfaces[list(interfaces.keys())[0]]
             self.assertTrue("network" in list(interface.keys()))
+
+    def test_get_interfaces_use_cache(self):
+        self.i.command = Mock(
+            return_value={
+                "returncode": 0,
+                "error": False,
+                "killed": False,
+                "stdout": FAKE_OUPUT.split("\n"),
+                "stderr": None,
+            }
+        )
+        self.i.get_last_return_code = Mock(return_value=0)
+
+        first = self.i.get_interfaces()
+        second = self.i.get_interfaces()
+
+        self.assertEqual(first, second)
+        self.assertEqual(self.i.command.call_count, 1)

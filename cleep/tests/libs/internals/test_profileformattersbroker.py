@@ -23,6 +23,10 @@ class DummyProfile(RendererProfile):
     pass
 
 
+class OtherProfile(RendererProfile):
+    pass
+
+
 class DummyFormatter(ProfileFormatter):
     def __init__(self, events_broker):
         self.events_broker = events_broker
@@ -163,6 +167,32 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
         formatters = self.p._ProfileFormattersBroker__existing_formatters
 
         self.assertEqual(len(formatters.keys()), 0)
+
+    def test_configure_with_installed_modules(self):
+        self._init_context()
+        self.bootstrap["installed_modules"] = ["app1"]
+        self.p.configure(self.bootstrap)
+
+        formatters = self.p._ProfileFormattersBroker__existing_formatters
+
+        self.assertEqual(list(formatters.keys()), ["test.event.app1"])
+
+    def test_load_module_formatters_already_loaded(self):
+        self._init_context()
+        self.p.configure(self.bootstrap)
+
+        with patch("cleep.libs.internals.profileformattersbroker.os.walk") as walk_mock:
+            self.p.load_module_formatters("app1")
+
+        walk_mock.assert_not_called()
+
+    def test_load_module_formatters_unknown_module(self):
+        self._init_context()
+        self.p.configure(self.bootstrap)
+
+        self.p.load_module_formatters("unknown")
+
+        self.assertIn("unknown", self.p._ProfileFormattersBroker__loaded_modules)
 
     def test_enable_debug(self):
         e = profileformattersbroker.ProfileFormattersBroker(debug_enabled=True)
@@ -305,6 +335,27 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
             self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
             "app1Formatter",
         )
+
+    @patch("cleep.libs.internals.profileformattersbroker.CORE_MODULES", ["app3"])
+    def test_register_renderer_best_in_core_after_other(self):
+        self._init_context(event_name="test.event.test", add_apps=["app1", "app3"])
+        self.p.configure(self.bootstrap)
+
+        self.p.register_renderer("app2", [DummyProfile])
+
+        self.assertEqual(
+            self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
+            "app3Formatter",
+        )
+
+    def test_register_renderer_profile_without_formatter(self):
+        self._init_context()
+        self.p.configure(self.bootstrap)
+
+        self.p.register_renderer("app1", [OtherProfile])
+
+        self.assertEqual(self.p._ProfileFormattersBroker__formatters, {})
+        self.assertEqual(self.p.get_renderers_profiles(), {"app1": ["OtherProfile"]})
 
     def test_register_renderer_no_best_formatter_found(self):
         self._init_context()

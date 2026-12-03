@@ -144,6 +144,13 @@ dtparam=audio=on
         self.assertTrue(self.c.disable_lirc())
         self.assertFalse(self.c.is_lirc_enabled())
 
+    def test_dtparam_without_value(self):
+        self.assertFalse(self.c._ConfigTxt__is_dtparam_enabled("custom", None))
+        self.assertTrue(self.c._ConfigTxt__enable_dtparam("custom", None))
+        self.assertTrue(self.c._ConfigTxt__is_dtparam_enabled("custom", None))
+        self.assertTrue(self.c._ConfigTxt__enable_dtparam("custom", None, True))
+        self.assertFalse(self.c._ConfigTxt__is_dtparam_enabled("custom", None))
+
     def test_spi(self):
         self.assertFalse(self.c.is_spi_enabled())
         self.assertTrue(self.c.enable_spi())

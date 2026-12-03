@@ -25,7 +25,12 @@ class ToolsTests(unittest.TestCase):
     def tearDown(self):
         pass
 
-    def test_raspberry_pi_infos(self):
+    @patch("cleep.libs.internals.tools.subprocess.Popen")
+    @patch("cleep.libs.internals.tools.platform")
+    def test_raspberry_pi_infos(self, mock_platform, mock_popen):
+        mock_platform.machine.return_value = "armv7l"
+        mock_popen.return_value.communicate.return_value = (b"a02082\n", b"")
+
         infos = tools.raspberry_pi_infos()
 
         self.assertTrue("date" in infos)
@@ -36,6 +41,7 @@ class ToolsTests(unittest.TestCase):
         self.assertTrue("ethernet" in infos)
         self.assertTrue("wireless" in infos)
         self.assertTrue("audio" in infos)
+        self.assertEqual(infos["revision"], "a02082")
 
         self.assertTrue(isinstance(infos["date"], str))
         self.assertTrue(isinstance(infos["model"], str))
@@ -45,6 +51,17 @@ class ToolsTests(unittest.TestCase):
         self.assertTrue(isinstance(infos["ethernet"], bool))
         self.assertTrue(isinstance(infos["wireless"], bool))
         self.assertTrue(isinstance(infos["audio"], bool))
+
+    @patch("cleep.libs.internals.tools.subprocess.Popen")
+    @patch("cleep.libs.internals.tools.platform")
+    def test_raspberry_pi_infos_unknown_revision(self, mock_platform, mock_popen):
+        mock_platform.machine.return_value = "aarch64"
+        mock_popen.return_value.communicate.return_value = (b"deadbeef\n", b"")
+
+        infos = tools.raspberry_pi_infos()
+
+        self.assertEqual(infos["revision"], "deadbeef")
+        self.assertEqual(infos["model"], "?")
 
     @patch("cleep.libs.internals.tools.platform")
     def testraspberry_pi_infos_invalid_platform(self, mock_platform):

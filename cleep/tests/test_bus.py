@@ -552,6 +552,34 @@ class MessageBusTests(unittest.TestCase):
         msg = self.b.pull("rpc-aaa", timeout=0.5)
         self.assertIsNotNone(msg)
 
+    def test_is_app_stopped(self):
+        self._init_context()
+        self.assertFalse(self.b._is_app_stopped())
+        self.b.stop()
+        self.assertTrue(self.b._is_app_stopped())
+
+    def test_push_broadcast_reaches_rpc_subscribers(self):
+        self._init_context()
+        self.b.add_subscription("dummy")
+        self.b.add_subscription("rpc-aaa")
+        self.b.app_configured(self.task_factory)
+
+        self.b.push(self._get_message_request())
+
+        self.assertIsNotNone(self.b.pull("dummy", timeout=0.5))
+        self.assertIsNotNone(self.b.pull("rpc-aaa", timeout=0.5))
+
+    def test_purge_subscriptions_subscription_already_removed(self):
+        self._init_context()
+        self.b.SUBSCRIPTION_LIFETIME = 0
+        self.b.add_subscription("rpc-stale")
+        sleep(1)
+
+        with patch.object(self.b, "remove_subscription", side_effect=InvalidModule("rpc-stale")) as remove_mock:
+            self.b.purge_subscriptions()
+
+        remove_mock.assert_called_once_with("rpc-stale")
+
 
 class TestProcess1(BusClient):
     __test__ = False  # BusClient stub for MessageBus tests, not a pytest class
@@ -1185,3 +1213,61 @@ class BusClientTests(unittest.TestCase):
         sleep(1.0)
 
         self.assertFalse(self.crash_report.report_exception.called)
+
+    def test_manual_response_ignored_when_message_cancelled(self):
+        self._init_context()
+
+        def handler(manual_response):
+            pass
+
+        bus_message = {"cancelled": True, "event": Mock(), "response": None}
+        params_ok, args = self.p1._BusClient__check_command_parameters(handler, {}, "testprocess2", bus_message)
+        self.assertTrue(params_ok)
+
+        args["manual_response"](MessageResponse(data="late response"))
+        self.assertIsNone(bus_message["response"])
+        self.assertFalse(bus_message["event"].set.called)
+
+        # without bus message callback is ignored too
+        params_ok, args = self.p1._BusClient__check_command_parameters(handler, {}, "testprocess2", None)
+        self.assertTrue(params_ok)
+        self.assertIsNone(args["manual_response"])
+
+    def test_handle_command_without_command_name(self):
+        self._init_context()
+        self.p1._reply = Mock()
+        resp = MessageResponse()
+        msg = {"message": {"sender": "testprocess2", "params": {}}}
+
+        self.p1._handle_command(msg, resp)
+
+        self.assertTrue(resp.error)
+        self.assertEqual(resp.message, "No command specified in message")
+        self.p1._reply.assert_called_once_with(msg, resp)
+
+    def test_run_drops_cancelled_message(self):
+        self._init_context()
+        bootstrap = dict(self.bootstrap)
+        bootstrap["internal_bus"] = Mock()
+        bootstrap["task_factory"] = Mock()
+        client = TestProcess1(bootstrap)
+        client._handle_command = Mock()
+        client._handle_event = Mock()
+        cancelled_msg = {"cancelled": True, "message": {"command": "command_without_params", "sender": "testprocess2"}}
+
+        def stop_client():
+            client.stop()
+            raise NoMessageAvailable()
+
+        pulls = [cancelled_msg, stop_client]
+
+        def pull(*args, **kwargs):
+            value = pulls.pop(0)
+            return value() if callable(value) else value
+
+        bootstrap["internal_bus"].pull.side_effect = pull
+
+        client.run()
+
+        self.assertFalse(client._handle_command.called)
+        self.assertFalse(client._handle_event.called)

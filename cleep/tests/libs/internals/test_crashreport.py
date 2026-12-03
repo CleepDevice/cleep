@@ -4,7 +4,7 @@
 import logging
 import os
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import cleep.libs.internals.crashreport as crashreport
 from cleep.libs.tests.common import get_log_level
@@ -76,10 +76,27 @@ class CrashReportTests(unittest.TestCase):
         self.assertTrue(self.sentry_init_mock.called)
         # crash report must set some custom tags at startup
         self.assertTrue(self.sentry_configure_scope.return_value.__enter__.called)
+        # Base tags: platform, product, product_version + each libs_version entry.
+        # Raspberry Pi tags are only added on ARM boards.
         self.assertGreaterEqual(
             self.sentry_configure_scope.return_value.__enter__.return_value.set_tag_calls,
-            7,
+            4,
         )
+
+    @patch("cleep.libs.internals.crashreport.Tools.raspberry_pi_infos")
+    def test_init_sets_raspberry_pi_tags(self, mock_rpi_infos):
+        mock_rpi_infos.return_value = {
+            "model": "Pi 4",
+            "revision": "a03111",
+            "pcbrevision": "1.1",
+            "memory": "2Gb",
+        }
+        scope = MockedScope()
+        self.sentry_configure_scope.return_value.__enter__.return_value = scope
+
+        crashreport.CrashReport("mytoken", "myproduct", "myversion", {"mylib": "mylibversion"})
+
+        self.assertGreaterEqual(scope.set_tag_calls, 7)
 
     def test_check_disabled_at_startup(self):
         c = crashreport.CrashReport(None, "myproduct", "myversion")

@@ -8,7 +8,7 @@ import shutil
 import sys
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from cleep.libs.internals.eventsbroker import EventsBroker
 from cleep.libs.internals.profileformatter import ProfileFormatter
@@ -165,6 +165,31 @@ class EventsBrokerTests(unittest.TestCase):
 
         self.assertEqual(len(self.e.events_by_event.keys()), 0)
         self.assertEqual(len(self.e.events_by_module.keys()), 0)
+
+    def test_configure_with_installed_modules(self):
+        self._init_context()
+        self.bootstrap["installed_modules"] = ["app1"]
+
+        self.e.configure(self.bootstrap)
+
+        self.assertEqual(list(self.e.events_by_event.keys()), ["test.event.app1"])
+
+    def test_load_module_events_already_loaded(self):
+        self._init_context()
+        self.e.configure(self.bootstrap)
+
+        with patch("cleep.libs.internals.eventsbroker.os.walk") as walk_mock:
+            self.e.load_module_events("app1")
+
+        walk_mock.assert_not_called()
+
+    def test_load_module_events_unknown_module(self):
+        self._init_context()
+        self.e.configure(self.bootstrap)
+
+        self.e.load_module_events("unknown")
+
+        self.assertIn("unknown", self.e._EventsBroker__loaded_modules)
 
     def test_enable_debug(self):
         e = EventsBroker(debug_enabled=True)

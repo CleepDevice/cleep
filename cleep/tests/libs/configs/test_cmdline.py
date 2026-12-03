@@ -76,6 +76,17 @@ class CmdlineTest(unittest.TestCase):
     def test_get_root_partition(self):
         self.assertEqual(self.c.get_root_partition(), "mmcblk0p2", "Invalid returned root partition")
 
+    def test_use_cache(self):
+        self.c.get_root_drive()
+        self.c.get_root_partition()
+
+        self.assertEqual(self.c.command.call_count, 1, "Cache seems to not be used")
+
+    def test_root_drive_not_listed_by_lsblk(self):
+        self.lsblk_mock.get_devices_infos.return_value = {}
+
+        self.assertEqual(self.c.get_root_drive(), "mmcblk0p2", "Root drive should fallback to partition name")
+
 
 class CmdlineWithPartuuidTest(unittest.TestCase):
 

@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest.mock import Mock
 
-from cleep.libs.internals.console import AdvancedConsole, Console, EndlessConsole
+from cleep.libs.internals.console import AdvancedConsole, Console, EndlessConsole, get_env
 from cleep.libs.tests.common import get_log_level
 from cleep.libs.tests.lib import TestLib
 
@@ -93,6 +93,39 @@ class ConsoleTests(unittest.TestCase):
         self.assertNotEqual(e.get_start_time(), 0)
         self.assertEqual(self.counter_stdout, 1)
         self.assertEqual(self.counter_stderr, 1)
+
+    def test_get_env_custom_values(self):
+        os.environ["CLEEP_TEST_EXISTING"] = "original"
+        try:
+            env = get_env({"CLEEP_TEST_EXISTING": "custom", "CLEEP_TEST_NEW": "new"})
+            self.assertEqual(env["CLEEP_TEST_EXISTING"], "original")
+            self.assertEqual(env["CLEEP_TEST_NEW"], "new")
+        finally:
+            del os.environ["CLEEP_TEST_EXISTING"]
+
+    def test_endless_console_reap_child_not_started(self):
+        e = EndlessConsole("echo tick", None)
+        e._EndlessConsole__reap_child()
+        self.assertFalse(e.killed)
+
+    def test_endless_console_enqueue_output_stopped(self):
+        e = EndlessConsole("echo tick", None)
+        output = Mock()
+        output.readline.side_effect = [b"tick\n", b"tock\n", b""]
+        queue = Mock()
+        e.stopped.set()
+        e._EndlessConsole__enqueue_output(output, queue)
+        queue.put.assert_not_called()
+        output.close.assert_called_once()
+
+    def test_endless_console_stopped_kills_leftover_process(self):
+        e = EndlessConsole("sleep 10", None)
+        e.start()
+        time.sleep(0.5)
+        e._EndlessConsole__stop()
+        e.join(timeout=5.0)
+        self.assertFalse(e.is_alive())
+        self.assertTrue(e.killed)
 
     def test_console(self):
         c = Console()

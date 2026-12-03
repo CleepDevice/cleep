@@ -682,6 +682,14 @@ class FirmwareManifestEdgeCaseTests(unittest.TestCase):
             validate_firmware_pair(other_zip, manifest_path)
         self.assertIn("basename mismatch", str(ctx.exception))
 
+    def test_validate_firmware_pair_manifest_id_mismatch(self):
+        zip_path, manifest_path = self._pair("demo_v1.0.0")
+        loaded = {"id": "other_v1.0.0", "hash": "x", "kind": KIND_UF2}
+        with patch.object(fm, "load_manifest", return_value=loaded):
+            with self.assertRaises(FirmwareManifestError) as ctx:
+                validate_firmware_pair(zip_path, manifest_path)
+        self.assertIn("must match manifest id", str(ctx.exception))
+
     def test_validate_firmware_pair_bad_zip_contents(self):
         zip_path, manifest_path = self._pair(entries={"readme.txt": b"x"})
         with self.assertRaises(FirmwareManifestError):

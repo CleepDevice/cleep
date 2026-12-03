@@ -9,7 +9,7 @@ import shutil
 import time
 import unittest
 from threading import Event
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 
 import responses
 
@@ -410,6 +410,25 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(self.end_callback_call, 1)
         self.assertEqual(self.async_status, self.d.STATUS_ERROR_INVALIDSIZE)
         self.assertEqual(self.async_percent, 0)
+
+    def test_download_file_async_invalid_size_without_stream_error(self):
+        self.init()
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status_code = 200
+        response.headers = {"content-length": "100"}
+        response.iter_content.return_value = [b"hello", b"world"]
+
+        with patch("cleep.libs.internals.download.requests.get", return_value=response):
+            self.d.download_file_async(
+                "https://www.google.com",
+                self._end_callback,
+                status_callback=self._status_callback,
+            )
+            time.sleep(1)
+
+        self.assertEqual(self.end_callback_call, 1)
+        self.assertEqual(self.async_status, self.d.STATUS_ERROR_INVALIDSIZE)
 
 
 class DownloadTestsNoCleepFilesystem(unittest.TestCase):

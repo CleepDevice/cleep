@@ -6,6 +6,7 @@ import logging
 import os
 import unittest
 from pprint import pformat
+from unittest.mock import patch
 
 from cleep.exception import CommandError, InvalidParameter, MissingParameter
 from cleep.libs.configs.asoundrc import Asoundrc
@@ -94,3 +95,26 @@ ctl.!default {
         self.assertEqual(config["type"], "hw")
         self.assertEqual(config["cardid"], 1)
         self.assertEqual(config["deviceid"], 2)
+
+    def test_set_default_device_write_failed(self):
+        with patch.object(self.a, "_write", return_value=False):
+            self.assertFalse(self.a.set_default_device(1, 2))
+
+    def test_get_configuration_without_pcm_section(self):
+        with io.open(self.path, "w") as f:
+            f.write("ctl.!default {\n type hw\n card 0\n}")
+
+        self.assertIsNone(self.a.get_configuration())
+
+    def test_get_raw_configuration_invalid_ids(self):
+        sections = [("pcm.!default", ("pcm.!default", "content"))]
+        sub_sections = [
+            ("card abc", ("card abc", "abc")),
+            ("device def", ("device def", "def")),
+        ]
+        with patch.object(self.a, "find", return_value=sections):
+            with patch.object(self.a, "find_in_string", return_value=sub_sections):
+                raw = self.a.get_raw_configuration()
+
+        self.assertEqual(raw["pcm.!default"]["cardid"], None)
+        self.assertEqual(raw["pcm.!default"]["deviceid"], None)

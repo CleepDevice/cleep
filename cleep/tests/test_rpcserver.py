@@ -4,6 +4,9 @@
 import json
 import logging
 import os
+import shutil
+import stat
+import tempfile
 import time
 import unittest
 from collections import OrderedDict
@@ -76,6 +79,8 @@ class RpcServerTests(unittest.TestCase):
             rpcserver.apps_ready = False
             rpcserver.cache_enabled = True
             rpcserver.asset_cache_bust = None
+            rpcserver._gateway_handler = None
+            rpcserver.local_socket_server = None
 
     def _init_context(
         self,
@@ -1434,3 +1439,452 @@ class RpcServerTests(unittest.TestCase):
         with boddle(method="GET", path="/firmware/demo/missing.zip"):
             with self.assertRaises(HTTPError):
                 rpcserver.get_firmware("demo", "missing.zip")
+
+    @patch("cleep.rpcserver.bottle")
+    def test_upload_missing_file_key(self, mock_bottle):
+        mock_bottle.request = Mock()
+        mock_bottle.request.forms = {"command": "upload_command", "to": "dummymodule"}
+        mock_bottle.request.files = {}
+        original_sendcommand = rpcserver.send_command
+        rpcserver.send_command = Mock()
+        self._init_context()
+
+        try:
+            resp = rpcserver.exec_upload()
+
+            self.assertTrue(resp["error"])
+            self.assertEqual(resp["message"], "Missing upload file")
+            rpcserver.send_command.assert_not_called()
+        finally:
+            rpcserver.send_command = original_sendcommand
+
+    def test_register_and_unregister_gateway_handler(self):
+        handler = Mock()
+        other = Mock()
+
+        rpcserver.register_gateway_handler(handler)
+        self.assertIs(rpcserver._gateway_handler, handler)
+
+        rpcserver.unregister_gateway_handler(other)
+        self.assertIs(rpcserver._gateway_handler, handler)
+
+        rpcserver.unregister_gateway_handler(handler)
+        self.assertIsNone(rpcserver._gateway_handler)
+
+        rpcserver.register_gateway_handler(handler)
+        rpcserver.unregister_gateway_handler()
+        self.assertIsNone(rpcserver._gateway_handler)
+
+    def test_prefix_length_variants(self):
+        self.assertEqual(rpcserver._prefix_length(24), 24)
+        self.assertEqual(rpcserver._prefix_length("16"), 16)
+        self.assertEqual(rpcserver._prefix_length("ffff::/64"), 64)
+        self.assertEqual(rpcserver._prefix_length("255.255.255.0"), 24)
+        self.assertEqual(rpcserver._prefix_length("255.255.255.0/xyz"), 24)
+        self.assertEqual(rpcserver._prefix_length("ffff:ffff:ffff:ffff::"), 64)
+        self.assertEqual(rpcserver._prefix_length("ffff:ffff:ffff:ffff::%eth0"), 64)
+
+    def test_prefix_length_invalid(self):
+        self.assertIsNone(rpcserver._prefix_length("garbage"))
+        self.assertIsNone(rpcserver._prefix_length("abc/xyz"))
+        self.assertIsNone(rpcserver._prefix_length("zzzz::gg"))
+
+    def test_prefix_length_bits_zero(self):
+        self.assertEqual(rpcserver._prefix_length("0.0.0.0"), 0)
+        self.assertEqual(rpcserver._prefix_length("::"), 0)
+
+    def test_network_from_address(self):
+        network = rpcserver._network_from_address({"addr": "192.168.1.10", "netmask": "255.255.255.0"})
+        self.assertEqual(str(network), "192.168.1.0/24")
+        network = rpcserver._network_from_address({"addr": "fe80::1%eth0", "mask": "ffff:ffff:ffff:ffff::"})
+        self.assertEqual(str(network), "fe80::/64")
+
+    def test_network_from_address_errors(self):
+        self.assertIsNone(rpcserver._network_from_address({}))
+        self.assertIsNone(rpcserver._network_from_address({"addr": "192.168.1.10"}))
+        self.assertIsNone(rpcserver._network_from_address({"mask": "255.255.255.0"}))
+        # invalid mask
+        self.assertIsNone(rpcserver._network_from_address({"addr": "192.168.1.10", "mask": "garbage"}))
+        # invalid address (ValueError building the interface)
+        self.assertIsNone(rpcserver._network_from_address({"addr": "not-an-ip", "mask": "24"}))
+        self.assertIsNone(rpcserver._network_from_address({"addr": "fe80::zz", "mask": "64"}))
+        # prefix out of range
+        self.assertIsNone(rpcserver._network_from_address({"addr": "192.168.1.10", "mask": "99"}))
+
+    @patch("cleep.rpcserver.netifaces.interfaces")
+    def test_interface_networks_interfaces_exception(self, interfaces_mock):
+        self._init_context()
+        interfaces_mock.side_effect = Exception("Test exception")
+
+        self.assertEqual(rpcserver._interface_networks(), [])
+
+    @patch("cleep.rpcserver.netifaces.ifaddresses")
+    @patch("cleep.rpcserver.netifaces.interfaces", return_value=["bad0", "eth0"])
+    def test_interface_networks_ifaddresses_exception(self, interfaces_mock, ifaddresses_mock):
+        self._init_context()
+        ifaddresses_mock.side_effect = [
+            Exception("Test exception"),
+            {
+                rpcserver.netifaces.AF_INET: [
+                    {"addr": "192.168.1.10", "netmask": "255.255.255.0"},
+                    {"addr": "10.0.0.1"},
+                ],
+            },
+        ]
+
+        networks = rpcserver._interface_networks()
+
+        self.assertEqual([str(network) for network in networks], ["192.168.1.0/24"])
+
+    def test_interface_networks_without_logger(self):
+        original_logger = rpcserver.logger
+        rpcserver.logger = None
+        try:
+            with patch("cleep.rpcserver.netifaces.interfaces", side_effect=Exception("Test exception")):
+                self.assertEqual(rpcserver._interface_networks(), [])
+            with (
+                patch("cleep.rpcserver.netifaces.interfaces", return_value=["eth0"]),
+                patch("cleep.rpcserver.netifaces.ifaddresses", side_effect=Exception("Test exception")),
+            ):
+                self.assertEqual(rpcserver._interface_networks(), [])
+        finally:
+            rpcserver.logger = original_logger
+
+    def test_parse_source_ip(self):
+        self.assertIsNone(rpcserver._parse_source_ip(None))
+        self.assertIsNone(rpcserver._parse_source_ip(""))
+        self.assertIsNone(rpcserver._parse_source_ip("not-an-ip"))
+        self.assertEqual(str(rpcserver._parse_source_ip(" 192.168.1.5 ")), "192.168.1.5")
+        self.assertEqual(str(rpcserver._parse_source_ip("::ffff:192.168.1.5")), "192.168.1.5")
+
+    @patch("cleep.rpcserver._interface_networks", return_value=[])
+    def test_source_is_on_local_network_false(self, _interface_networks_mock):
+        self.assertFalse(rpcserver.source_is_on_local_network(None))
+        self.assertFalse(rpcserver.source_is_on_local_network("invalid"))
+        self.assertTrue(rpcserver.source_is_on_local_network("127.0.0.1"))
+        self.assertFalse(rpcserver.source_is_on_local_network("8.8.8.8"))
+
+    def _gateway_gate(self, remote_addr, method="GET", path="/command", local_socket=False):
+        with boddle(method=method, path=path):
+            rpcserver.bottle.request.environ["REMOTE_ADDR"] = remote_addr
+            if local_socket:
+                rpcserver.bottle.request.environ["cleep.local_socket"] = True
+            rpcserver._gateway_loopback_gate()
+
+    def test_gateway_loopback_gate_without_handler(self):
+        self._init_context()
+        self._gateway_gate("127.0.0.1")
+
+    def test_gateway_loopback_gate_local_socket(self):
+        self._init_context()
+        handler = Mock()
+        rpcserver.register_gateway_handler(handler)
+
+        self._gateway_gate("127.0.0.1", local_socket=True)
+
+        handler.assert_not_called()
+
+    def test_gateway_loopback_gate_non_loopback(self):
+        self._init_context()
+        handler = Mock()
+        rpcserver.register_gateway_handler(handler)
+
+        self._gateway_gate("192.168.1.10")
+        self._gateway_gate("invalid")
+        self._gateway_gate(None)
+
+        handler.assert_not_called()
+
+    def test_gateway_loopback_gate_health_bypass(self):
+        self._init_context()
+        handler = Mock()
+        rpcserver.register_gateway_handler(handler)
+
+        self._gateway_gate("127.0.0.1", method="GET", path="/health")
+
+        handler.assert_not_called()
+
+    def test_gateway_loopback_gate_handler_continues(self):
+        self._init_context()
+        handler = Mock(return_value=None)
+        rpcserver.register_gateway_handler(handler)
+
+        self._gateway_gate("127.0.0.1")
+        # health probe bypass only applies to GET
+        self._gateway_gate("::1", method="POST", path="/health")
+
+        self.assertEqual(handler.call_count, 2)
+
+    def test_gateway_loopback_gate_handler_response(self):
+        self._init_context()
+        handler = Mock(return_value=HTTPResponse(status=401, body="denied"))
+        rpcserver.register_gateway_handler(handler)
+
+        with self.assertRaises(HTTPResponse) as context:
+            self._gateway_gate("127.0.0.1")
+
+        self.assertEqual(context.exception.status_code, 401)
+        handler.assert_called_once()
+
+    def test_gateway_loopback_gate_handler_exception(self):
+        self._init_context()
+        handler = Mock(side_effect=Exception("Test exception"))
+        rpcserver.register_gateway_handler(handler)
+
+        with self.assertRaises(HTTPResponse) as context:
+            self._gateway_gate("127.0.0.1")
+
+        self.assertEqual(context.exception.status_code, 502)
+
+    def test_gateway_loopback_gate_handler_exception_without_logger(self):
+        self._init_context()
+        handler = Mock(side_effect=Exception("Test exception"))
+        rpcserver.register_gateway_handler(handler)
+        original_logger = rpcserver.logger
+        rpcserver.logger = None
+        try:
+            with self.assertRaises(HTTPResponse) as context:
+                self._gateway_gate("127.0.0.1")
+        finally:
+            rpcserver.logger = original_logger
+
+        self.assertEqual(context.exception.status_code, 502)
+
+    def test_prune_expired_sessions(self):
+        for index in range(70):
+            rpcserver.sessions[f"expired-{index}"] = 10.0
+        rpcserver.sessions["valid"] = 5000.0
+
+        rpcserver._prune_expired_sessions(1000.0)
+
+        self.assertEqual(list(rpcserver.sessions.keys()), ["valid"])
+
+    def test_prune_expired_sessions_below_threshold(self):
+        for index in range(10):
+            rpcserver.sessions[f"expired-{index}"] = 10.0
+
+        rpcserver._prune_expired_sessions(1000.0)
+
+        self.assertEqual(len(rpcserver.sessions), 10)
+
+    @patch("cleep.rpcserver.uptime.uptime", return_value=1000.0)
+    def test_prune_expired_sessions_default_now(self, uptime_mock):
+        for index in range(64):
+            rpcserver.sessions[f"expired-{index}"] = 10.0
+        rpcserver.sessions["valid"] = 5000.0
+
+        rpcserver._prune_expired_sessions()
+
+        uptime_mock.assert_called_once()
+        self.assertEqual(list(rpcserver.sessions.keys()), ["valid"])
+
+    def test_safe_upload_filename_missing(self):
+        with self.assertRaises(ValueError) as context:
+            rpcserver._safe_upload_filename(None)
+        self.assertEqual(str(context.exception), "Missing upload filename")
+        with self.assertRaises(ValueError):
+            rpcserver._safe_upload_filename("")
+
+    def test_safe_upload_filename_invalid(self):
+        for filename in ("...", "dir/", "   ", "***"):
+            with self.assertRaises(ValueError) as context:
+                rpcserver._safe_upload_filename(filename)
+            self.assertEqual(str(context.exception), "Invalid upload filename")
+
+    def test_parse_upload_params_json_string(self):
+        params = rpcserver._parse_upload_params(
+            {"command": "cmd", "to": "module", "filename": "f", "params": '{"key": "value"}', "other": "ignored"}
+        )
+        self.assertEqual(params, {"key": "value"})
+
+    def test_parse_upload_params_bad_json(self):
+        self.assertEqual(rpcserver._parse_upload_params({"params": "{not json"}), {})
+        self.assertEqual(rpcserver._parse_upload_params({"params": ""}), {})
+
+    def test_parse_upload_params_non_dict(self):
+        self.assertEqual(rpcserver._parse_upload_params({"params": "[1, 2]"}), {})
+        self.assertEqual(rpcserver._parse_upload_params({"params": 12}), {})
+        self.assertEqual(rpcserver._parse_upload_params({"params": {"a": 1}}), {"a": 1})
+
+    def test_parse_upload_params_forms_fallback(self):
+        params = rpcserver._parse_upload_params({"command": "cmd", "to": "module", "filename": "f", "key": "value"})
+        self.assertEqual(params, {"key": "value"})
+
+    @patch("cleep.rpcserver.bottle.static_file")
+    @patch("cleep.rpcserver.os.path.isfile")
+    @patch("cleep.rpcserver.os.path.realpath")
+    def test_get_firmware_path_escape(self, realpath_mock, isfile_mock, static_file_mock):
+        self._init_context()
+        root = "/var/opt/cleep/modules/firmwares/demo"
+        realpath_mock.side_effect = [root, "/etc/evil.zip"]
+        isfile_mock.return_value = True
+
+        with boddle(method="GET", path="/firmware/demo/evil.zip"):
+            with self.assertRaises(HTTPError) as context:
+                rpcserver.get_firmware("demo", "evil.zip")
+
+        self.assertEqual(context.exception.status_code, 404)
+        static_file_mock.assert_not_called()
+
+    @patch("cleep.rpcserver.bottle.static_file")
+    def test_default_serves_static_asset(self, static_file_mock):
+        self._init_context()
+        static_file_mock.return_value = HTTPResponse(body="ok", status=200)
+
+        with boddle():
+            resp = rpcserver.default("js/app.js")
+
+            self.assertIs(resp, static_file_mock.return_value)
+            static_file_mock.assert_called_once_with("js/app.js", rpcserver.HTML_DIR)
+            self.assertEqual(rpcserver.bottle.response.get_header("Cache-Control"), "max-age=3600")
+
+    @patch("cleep.rpcserver.bottle.static_file")
+    def test_default_serves_static_asset_cache_disabled(self, static_file_mock):
+        self._init_context()
+        rpcserver.set_cache_control(False)
+
+        with boddle():
+            rpcserver.default("js/app.js")
+
+            self.assertEqual(rpcserver.bottle.response.get_header("Pragma"), "no-cache")
+            self.assertEqual(rpcserver.bottle.response.get_header("Expires"), "0")
+            self.assertIn("no-store", rpcserver.bottle.response.get_header("Cache-Control"))
+
+    def test_serve_index_html_desktop_inject(self):
+        self._init_context()
+        html = "<html><head></head><body></body></html>"
+
+        with (
+            patch("builtins.open", mock_open(read_data=html)),
+            patch("cleep.rpcserver.bottle.static_file") as static_file_mock,
+            boddle(headers={"X-Cleep-Desktop": "true"}),
+        ):
+            body = rpcserver._serve_index_html()
+
+        static_file_mock.assert_not_called()
+        self.assertIn("<head><script>window.__CLEEP_DESKTOP__=1;</script>", body)
+        self.assertNotIn("__CLEEP_ASSET_BUST__", body)
+
+    def test_serve_index_html_desktop_query(self):
+        self._init_context()
+        html = "<html><head></head><body></body></html>"
+
+        with (
+            patch("builtins.open", mock_open(read_data=html)),
+            boddle(query={"cleepdesktop": "1"}),
+        ):
+            body = rpcserver._serve_index_html()
+
+        self.assertIn("window.__CLEEP_DESKTOP__=1;", body)
+
+    def test_serve_index_html_desktop_already_injected(self):
+        self._init_context()
+        html = "<html><head><script>window.__CLEEP_DESKTOP__=1;</script></head></html>"
+
+        with (
+            patch("builtins.open", mock_open(read_data=html)),
+            boddle(headers={"X-Cleep-Desktop": "1"}),
+        ):
+            body = rpcserver._serve_index_html()
+
+        self.assertEqual(body.count("window.__CLEEP_DESKTOP__"), 1)
+
+    def test_stop_stops_servers_and_clears_apps_ready(self):
+        self._init_context()
+        server_mock = Mock()
+        self.assertTrue(rpcserver.is_apps_ready())
+
+        with (
+            patch("cleep.rpcserver.server", server_mock),
+            patch("cleep.rpcserver._stop_local_socket") as stop_local_socket_mock,
+        ):
+            rpcserver.stop()
+
+        self.assertFalse(rpcserver.is_apps_ready())
+        stop_local_socket_mock.assert_called_once()
+        server_mock.close.assert_called_once()
+        server_mock.stop.assert_called_once()
+
+    def test_stop_without_server(self):
+        self._init_context()
+
+        with (
+            patch("cleep.rpcserver.server", None),
+            patch("cleep.rpcserver._stop_local_socket") as stop_local_socket_mock,
+        ):
+            rpcserver.stop()
+
+        self.assertFalse(rpcserver.is_apps_ready())
+        stop_local_socket_mock.assert_called_once()
+
+    def test_start_local_socket_removes_stale_socket(self):
+        self._init_context()
+        directory = tempfile.mkdtemp(prefix="cleep-rpc-test-")
+        socket_path = os.path.join(directory, "rpc.sock")
+        with open(socket_path, "w", encoding="utf-8") as stale:
+            stale.write("stale")
+
+        try:
+            with (
+                patch("cleep.rpcserver.LOCAL_SOCKET_PATH", socket_path),
+                patch("cleep.rpcserver.pywsgi.WSGIServer") as wsgi_mock,
+            ):
+                rpcserver._start_local_socket()
+
+                listener = wsgi_mock.call_args[0][0]
+                try:
+                    self.assertTrue(stat.S_ISSOCK(os.stat(socket_path).st_mode))
+                    self.assertEqual(os.stat(socket_path).st_mode & 0o777, 0o600)
+                    wsgi_mock.return_value.start.assert_called_once()
+                    self.assertIs(rpcserver.local_socket_server, wsgi_mock.return_value)
+                finally:
+                    listener.close()
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+
+    def test_start_local_socket_bind_failure(self):
+        self._init_context()
+        directory = tempfile.mkdtemp(prefix="cleep-rpc-test-")
+        socket_path = os.path.join(directory, "rpc.sock")
+
+        try:
+            with (
+                patch("cleep.rpcserver.LOCAL_SOCKET_PATH", socket_path),
+                patch("cleep.rpcserver.socket.socket") as socket_mock,
+                patch("cleep.rpcserver.pywsgi.WSGIServer") as wsgi_mock,
+            ):
+                socket_mock.return_value.bind.side_effect = OSError("Test exception")
+
+                with self.assertRaises(OSError):
+                    rpcserver._start_local_socket()
+
+                socket_mock.return_value.close.assert_called_once()
+                wsgi_mock.assert_not_called()
+                self.assertIsNone(rpcserver.local_socket_server)
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+
+    def test_stop_local_socket_not_started(self):
+        rpcserver.local_socket_server = None
+        with patch("cleep.rpcserver.os.remove") as remove_mock:
+            rpcserver._stop_local_socket()
+        remove_mock.assert_not_called()
+
+    def test_stop_local_socket_remove_oserror(self):
+        self._init_context()
+        server_mock = Mock()
+        rpcserver.local_socket_server = server_mock
+        logger_mock = Mock()
+
+        with (
+            patch("cleep.rpcserver.logger", logger_mock),
+            patch("cleep.rpcserver.os.path.exists", return_value=True),
+            patch("cleep.rpcserver.os.remove", side_effect=OSError("Test exception")) as remove_mock,
+        ):
+            rpcserver._stop_local_socket()
+
+        server_mock.close.assert_called_once()
+        server_mock.stop.assert_called_once()
+        remove_mock.assert_called_once_with(rpcserver.LOCAL_SOCKET_PATH)
+        logger_mock.exception.assert_called_once_with("Unable to remove local RPC socket")
+        self.assertIsNone(rpcserver.local_socket_server)
