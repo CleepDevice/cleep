@@ -289,11 +289,12 @@ class TestSession:
                     "TEST: Please don't forget to start module application before running unit test (session.start_module())"
                 ) from error
 
-        # config
-        if self.__module_instance and hasattr(self.__module_instance, "MODULE_CONFIG_FILE"):
+        # config (skip when MODULE_CONFIG_FILE is unset / None on the module)
+        config_file = getattr(self.__module_instance, "MODULE_CONFIG_FILE", None) if self.__module_instance else None
+        if config_file:
             path = os.path.join(
                 self.__module_instance.CONFIG_DIR,
-                self.__module_instance.MODULE_CONFIG_FILE,
+                config_file,
             )
             if os.path.exists(path):
                 os.remove(path)
