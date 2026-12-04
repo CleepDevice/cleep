@@ -164,6 +164,50 @@ class ToolsTests(unittest.TestCase):
         # empty compat string
         self.assertTrue(tools.compare_compat_string("", current_versions))
 
+    def test_get_rpi_revision_encoding(self):
+        self.assertEqual(tools.get_rpi_revision_encoding("000e"), tools.RPI_REVISION_ENCODING_LEGACY)
+        self.assertEqual(tools.get_rpi_revision_encoding("a02082"), tools.RPI_REVISION_ENCODING_BITFIELD)
+        self.assertEqual(tools.get_rpi_revision_encoding("c03114"), tools.RPI_REVISION_ENCODING_BITFIELD)
+        self.assertIsNone(tools.get_rpi_revision_encoding(""))
+        self.assertIsNone(tools.get_rpi_revision_encoding("unknown"))
+        self.assertIsNone(tools.get_rpi_revision_encoding("not-hex"))
+
+    def test_build_board_requires(self):
+        self.assertEqual(tools.build_board_requires(), [])
+        self.assertEqual(tools.build_board_requires(include=["a020d3"]), ["a020d3"])
+        self.assertEqual(tools.build_board_requires(exclude=["0002", "000e"]), ["!0002", "!000e"])
+        with self.assertRaises(ValueError):
+            tools.build_board_requires(include=["a020d3"], exclude=["0002"])
+        with self.assertRaises(ValueError):
+            tools.build_board_requires(include=["deadbeef"])
+        with self.assertRaises(ValueError):
+            tools.build_board_requires(exclude=["!0002"])
+
+    def test_match_board_requires(self):
+        self.assertTrue(tools.match_board_requires([], "a020d3"))
+        self.assertTrue(tools.match_board_requires(["a020d3", "a02082"], "a020d3"))
+        self.assertFalse(tools.match_board_requires(["a020d3"], "000e"))
+        self.assertTrue(tools.match_board_requires(["!0002", "!000e"], "a020d3"))
+        self.assertFalse(tools.match_board_requires(["!000e"], "000e"))
+        self.assertFalse(tools.match_board_requires(["a020d3"], None))
+        self.assertFalse(tools.match_board_requires(["a020d3", "!000e"], "a020d3"))
+
+    def test_match_install_requires(self):
+        ctx = {"rpi_revision_encoding": "bitfield"}
+        self.assertTrue(tools.match_install_requires(None, ctx))
+        self.assertTrue(tools.match_install_requires({"rpi_revision_encoding": "bitfield"}, ctx))
+        self.assertFalse(tools.match_install_requires({"rpi_revision_encoding": "legacy"}, ctx))
+        self.assertFalse(
+            tools.match_install_requires(
+                {"rpi_revision_encoding": "bitfield"},
+                {"rpi_revision_encoding": None},
+            )
+        )
+        with self.assertRaises(ValueError):
+            tools.match_install_requires({"rpi_revision_encoding": "pi6"}, ctx)
+        with self.assertRaises(ValueError):
+            tools.match_install_requires({"unknown_key": "x"}, ctx)
+
     def test_split_path(self):
         path = tools.full_split_path("/a/path/to/hell/")
         logging.debug("Path: %s" % path)

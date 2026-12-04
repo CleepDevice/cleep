@@ -47,6 +47,9 @@ class Cleep(BusClient):
 
     CONFIG_DIR = "/etc/cleep/"
     MODULE_DEPS = []
+    # Optional market board filters (RASPBERRY_PI_REVISIONS keys). Mutually exclusive.
+    MODULE_BOARD_INCLUDE = []
+    MODULE_BOARD_EXCLUDE = []
     DEFAULT_CONFIG = None
     MODULE_CONFIG_FILE = None
     MODULE_SENTRY_DSN = None

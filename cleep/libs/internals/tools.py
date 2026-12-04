@@ -1268,6 +1268,171 @@ def compare_compat_string(compat_str, current_versions):
     return True
 
 
+RPI_REVISION_ENCODING_LEGACY = "legacy"
+RPI_REVISION_ENCODING_BITFIELD = "bitfield"
+RPI_REVISION_ENCODINGS = frozenset({RPI_REVISION_ENCODING_LEGACY, RPI_REVISION_ENCODING_BITFIELD})
+
+
+def _normalize_revision_id(raw):
+    """
+    Normalize a revision id / board_requires token (lowercase, optional ``0x`` prefix).
+
+    Do not use ``str.lstrip('0x')``: that strips any leading ``0``/``x`` chars.
+    """
+    value = str(raw).strip().lower()
+    if value.startswith("0x"):
+        value = value[2:]
+    return value
+
+
+def get_rpi_revision_encoding(revision=None):
+    """
+    Return Raspberry Pi revision-code encoding family.
+
+    ``legacy`` = old-style 4-hex codes (Pi 1 / early boards).
+    ``bitfield`` = new-style codes with bit 23 set (Pi 2 onwards).
+
+    Args:
+        revision (str|None): hex revision from ``/proc/cpuinfo``. If None, read
+            the running board via ``raspberry_pi_infos()``.
+
+    Returns:
+        str|None: ``legacy``, ``bitfield``, or None if revision is missing/invalid
+        or the host is not a Raspberry Pi.
+    """
+    if revision is None:
+        try:
+            revision = raspberry_pi_infos().get("revision")
+        except Exception:
+            return None
+    if not revision or revision == "unknown":
+        return None
+    try:
+        value = int(_normalize_revision_id(revision), 16)
+    except (TypeError, ValueError):
+        return None
+    if value & (1 << 23):
+        return RPI_REVISION_ENCODING_BITFIELD
+    return RPI_REVISION_ENCODING_LEGACY
+
+
+def build_board_requires(include=None, exclude=None):
+    """
+    Build a ``board_requires`` list for module.json / market metadata.
+
+    Exactly one of include/exclude may be non-empty. Exclude ids are prefixed
+    with ``!``.
+
+    Args:
+        include (list|None): whitelist of ``RASPBERRY_PI_REVISIONS`` keys
+        exclude (list|None): blacklist of ``RASPBERRY_PI_REVISIONS`` keys
+
+    Returns:
+        list: board_requires entries (possibly empty)
+
+    Raises:
+        ValueError: if both include and exclude are non-empty, or an id is invalid
+    """
+    include = list(include or [])
+    exclude = list(exclude or [])
+    if include and exclude:
+        raise ValueError("MODULE_BOARD_INCLUDE and MODULE_BOARD_EXCLUDE are mutually exclusive")
+
+    valid_ids = set(RASPBERRY_PI_REVISIONS.keys()) - {"unknown"}
+
+    def _normalize(ids, label):
+        out = []
+        for raw in ids:
+            if not isinstance(raw, str) or not raw.strip():
+                raise ValueError("Invalid %s entry: %s" % (label, raw))
+            board_id = _normalize_revision_id(raw)
+            if board_id.startswith("!"):
+                raise ValueError('%s entries must not use "!"; use MODULE_BOARD_EXCLUDE' % label)
+            if board_id not in valid_ids:
+                raise ValueError('Unknown Raspberry Pi revision "%s" in %s' % (board_id, label))
+            out.append(board_id)
+        return out
+
+    if include:
+        return _normalize(include, "MODULE_BOARD_INCLUDE")
+    if exclude:
+        return ["!%s" % board_id for board_id in _normalize(exclude, "MODULE_BOARD_EXCLUDE")]
+    return []
+
+
+def match_board_requires(board_requires, revision):
+    """
+    Return True if the running board revision satisfies ``board_requires``.
+
+    Empty/missing ``board_requires`` always matches. Include-only lists whitelist;
+    exclude-only lists (``!id``) blacklist. Mixing both in one list returns False.
+
+    Args:
+        board_requires (list|None): market/module board constraint
+        revision (str|None): current board revision hex
+
+    Returns:
+        bool: True if compatible
+    """
+    if not board_requires:
+        return True
+    if not revision or revision == "unknown":
+        return False
+
+    rev = _normalize_revision_id(revision)
+    includes = []
+    excludes = []
+    for entry in board_requires:
+        if not isinstance(entry, str) or not entry.strip():
+            return False
+        item = _normalize_revision_id(entry)
+        if item.startswith("!"):
+            excludes.append(item[1:])
+        else:
+            includes.append(item)
+
+    if includes and excludes:
+        return False
+    if includes:
+        return rev in includes
+    if excludes:
+        return rev not in excludes
+    return True
+
+
+def match_install_requires(requires, context):
+    """
+    Evaluate a declarative install-entry ``requires`` object against device context.
+
+    Args:
+        requires (dict|None): e.g. ``{"rpi_revision_encoding": "bitfield"}``
+        context (dict): device facts, must contain keys referenced by requires
+
+    Returns:
+        bool: True if all conditions match
+
+    Raises:
+        ValueError: unknown require key or invalid value
+    """
+    if not requires:
+        return True
+    if not isinstance(requires, dict):
+        raise ValueError("requires must be an object")
+
+    for key, expected in requires.items():
+        if key == "rpi_revision_encoding":
+            if expected not in RPI_REVISION_ENCODINGS:
+                raise ValueError(
+                    'Invalid rpi_revision_encoding "%s" (allowed: %s)' % (expected, ", ".join(sorted(RPI_REVISION_ENCODINGS)))
+                )
+            actual = context.get("rpi_revision_encoding")
+            if actual is None or actual != expected:
+                return False
+            continue
+        raise ValueError('Unknown install requires key "%s"' % key)
+    return True
+
+
 def full_split_path(path):
     """
     Split path completely /home/test/test.txt => ['/', 'home', 'test', 'test.py']
