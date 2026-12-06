@@ -38,5 +38,11 @@ class CleepConfFunctionalTests(unittest.TestCase):
         rpc = self.conf.get_rpc_config()
         logging.info("auth=%s rpc=%s", auth_enabled, rpc)
         self.assertIsInstance(auth_enabled, bool)
-        self.assertIsInstance(rpc, dict)
-        self.assertTrue(len(rpc) > 0, "rpc config should not be empty")
+        # Contract matches unit tests / CleepConf.get_rpc_config docstring:
+        # (host: str, port: int)
+        self.assertIsInstance(rpc, tuple)
+        self.assertEqual(len(rpc), 2)
+        self.assertIsInstance(rpc[0], str)
+        self.assertTrue(len(rpc[0]) > 0, "rpc host should not be empty")
+        self.assertIsInstance(rpc[1], int)
+        self.assertGreater(rpc[1], 0)
