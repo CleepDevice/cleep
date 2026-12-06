@@ -660,6 +660,87 @@ angular.module('Cleep').component('configText', {
     },
 });
 
+angular.module('Cleep').component('configColor', {
+    template: `
+        <config-basic
+            cl-id="$ctrl.clId" cl-title="$ctrl.clTitle" cl-subtitle="$ctrl.clSubtitle"
+            cl-icon="$ctrl.clIcon" cl-icon-style="$ctrl.clIconStyle"
+            cl-model="$ctrl.clModel" cl-meta="$ctrl.clMeta" cl-click="$ctrl.clClick" cl-btn-disabled="$ctrl.clDisabled"
+            cl-btn-style="$ctrl.clBtnStyle" cl-btn-icon="$ctrl.clBtnIcon" cl-btn-tooltip="$ctrl.clBtnTooltip"
+        >
+            <div layout="row" layout-align="end center" class="config-color-controls">
+                <span class="config-color-hex" ng-if="$ctrl.showHex">{{ $ctrl.clModel }}</span>
+                <input
+                    class="config-color-input"
+                    name="inputField"
+                    type="color"
+                    ng-model="$ctrl.clModel"
+                    ng-disabled="$ctrl.clDisabled"
+                    ng-change="$ctrl.onChange()"
+                >
+            </div>
+        </config-basic>
+    `,
+    bindings: {
+        clId: '@',
+        clTitle: '@',
+        clSubtitle: '@',
+        clIcon: '@',
+        clIconStyle: '@',
+        clModel: '=',
+        clShowHex: '<?',
+        clBtnStyle: '@',
+        clBtnIcon: '@',
+        clBtnTooltip: '@',
+        clMeta: '<',
+        clClick: '&?',
+        clDisabled: '<?',
+        clOnChange: '&?',
+    },
+    controller: function () {
+        const ctrl = this;
+
+        ctrl.$onInit = function () {
+            ctrl.showHex = ctrl.clShowHex !== false;
+            ctrl.normalizeModel();
+        };
+
+        ctrl.$onChanges = function (changes) {
+            if (changes.clModel) {
+                ctrl.normalizeModel();
+            }
+        };
+
+        ctrl.normalizeModel = function () {
+            // Native <input type="color"> expects #rrggbb.
+            let value = (ctrl.clModel || '').toString().trim();
+            if (!value) {
+                ctrl.clModel = '#000000';
+                return;
+            }
+            if (value[0] !== '#') {
+                value = '#' + value;
+            }
+            if (/^#[0-9a-fA-F]{3}$/.test(value)) {
+                value = '#' + value[1] + value[1] + value[2] + value[2] + value[3] + value[3];
+            }
+            if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
+                value = '#000000';
+            }
+            ctrl.clModel = value.toLowerCase();
+        };
+
+        ctrl.onChange = function () {
+            ctrl.normalizeModel();
+            const data = {
+                value: ctrl.clModel,
+                meta: ctrl.clMeta,
+            };
+            (ctrl.clOnChange || angular.noop)(data);
+        };
+    },
+});
+
 angular.module('Cleep').component('configSlider', {
     template: `
         <config-basic

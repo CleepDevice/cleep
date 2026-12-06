@@ -449,6 +449,33 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
     font-style: italic;
 }
 
+.config-color-controls {
+    gap: 8px;
+    padding-right: 4px;
+}
+
+.config-color-hex {
+    font-family: monospace;
+    font-size: 13px;
+    opacity: 0.87;
+    text-transform: lowercase;
+}
+
+.config-item input[type="color"].config-color-input {
+    width: 40px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid rgba(0, 0, 0, 0.24);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.config-item input[type="color"].config-color-input:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+
 /* Avoid double spacing when pages still wrap hosts with layout-padding */
 .layout-padding > config-text,
 .layout-padding > config-number,
@@ -464,6 +491,7 @@ html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
 .layout-padding > config-section,
 .layout-padding > config-collapse,
 .layout-padding > config-slider,
+.layout-padding > config-color,
 .layout-padding > config-date,
 .layout-padding > config-time,
 .layout-padding > config-progress,

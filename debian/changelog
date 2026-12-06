@@ -1,5 +1,6 @@
 cleep (0.2.0) unstable; urgency=low
 
+  * Added ui: config-color design-system row (native colour swatch + optional hex + save button)
   * Added core: mandatory-modules-branches.json maps each mandatory app to the git branch/ref used by cigetmods during core builds
   * Fixed ui: config-comment right value uses the same `.config-item-value` rail as config-basic noForm (aligns with config-button)
   * Fixed core: CleepDoc str_to_type handles None and builtin unions (str|None); custom unions stay tagged
