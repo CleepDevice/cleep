@@ -1,17 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.tests.lib import TestLib
-import os
-import sys
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace('tests/', ''))
-from task import Task, CountTask
-import unittest
 import logging
-from unittest.mock import Mock
+import os
 import time
-from cleep.libs.tests.common import get_log_level
+import unittest
 from threading import Event
+from unittest.mock import Mock
+
+from cleep.libs.internals.task import CountTask, Task
+from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -19,25 +18,43 @@ LOG_LEVEL = get_log_level()
 class TaskTests(unittest.TestCase):
 
     def setUp(self):
-        logging.basicConfig(level=LOG_LEVEL, format=u'%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s')
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
         TestLib()
 
     def tearDown(self):
         pass
 
     def _init_context(self, interval=0.5, logger=None, task=None, task_args=None, task_kwargs=None, count=0, end_callback=None):
-        logger = logger if logger is not None else logging.getLogger('TestTask')
+        logger = logger if logger is not None else logging.getLogger("TestTask")
         self.app_stop_event = Event()
-        if count==0:
-            logging.debug('Init Task')
-            self.t = Task(interval=interval, task=task, logger=logger, app_stop_event=self.app_stop_event, task_args=task_args, task_kwargs=task_kwargs, end_callback=end_callback)
+        if count == 0:
+            logging.debug("Init Task")
+            self.t = Task(
+                interval=interval,
+                task=task,
+                logger=logger,
+                app_stop_event=self.app_stop_event,
+                task_args=task_args,
+                task_kwargs=task_kwargs,
+                end_callback=end_callback,
+            )
         else:
-            logging.debug('Init CountTask')
-            self.t = CountTask(interval=interval, task=task, logger=logger, app_stop_event=self.app_stop_event, task_args=task_args, task_kwargs=task_kwargs, count=count, end_callback=end_callback)
+            logging.debug("Init CountTask")
+            self.t = CountTask(
+                interval=interval,
+                task=task,
+                logger=logger,
+                app_stop_event=self.app_stop_event,
+                task_args=task_args,
+                task_kwargs=task_kwargs,
+                count=count,
+                end_callback=end_callback,
+            )
 
     def test_task(self):
         def delay():
             time.sleep(0.5)
+
         task = Mock(side_effect=delay)
         self._init_context(task=task)
 
@@ -57,31 +74,31 @@ class TaskTests(unittest.TestCase):
 
     def test_task_list_parameters(self):
         task = Mock()
-        args = ['a string', 666]
+        args = ["a string", 666]
         self._init_context(task=task, task_args=args)
 
         self.t.start()
         self.t.wait()
         self.t.stop()
-        
-        logging.debug('args: %s' % str(task.call_args))
+
+        logging.debug("args: %s" % str(task.call_args))
         self.assertEqual(task.call_args[0], (args[0], args[1]))
 
     def test_task_dict_parameters(self):
         task = Mock()
         kwargs = {
-            'string': 'a string',
-            'number': 666,
+            "string": "a string",
+            "number": 666,
         }
         self._init_context(task=task, task_kwargs=kwargs)
 
         self.t.start()
         self.t.wait()
         self.t.stop()
-        
-        logging.debug('Args: %s' % str(task.call_args[0]))
+
+        logging.debug("Args: %s" % str(task.call_args[0]))
         self.assertEqual(task.call_args[0], ())
-        logging.debug('Kwargs: %s' % str(task.call_args[1]))
+        logging.debug("Kwargs: %s" % str(task.call_args[1]))
         self.assertEqual(task.call_args[1], kwargs)
 
     def test_task_no_interval(self):
@@ -110,12 +127,12 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(task.call_count, 2)
 
     def test_task_exception(self):
-        task = Mock(side_effect=Exception('Test'))
+        task = Mock(side_effect=Exception("Test"))
         self._init_context(task=task)
 
         self.t.start()
         self.t.wait()
-        
+
         self.assertFalse(self.t.is_running())
         self.assertTrue(task.called)
         self.assertEqual(task.call_count, 1)
@@ -169,10 +186,3 @@ class TaskTests(unittest.TestCase):
 
         self.assertEqual(mock_endcb.call_count, 1)
         self.assertEqual(task.call_count, 4)
-
-
-
-if __name__ == '__main__':
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_task.py; coverage report -m -i
-    unittest.main()
-

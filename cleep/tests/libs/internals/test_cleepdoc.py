@@ -1,21 +1,21 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-import sys
-
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace("tests/", ""))
-from cleepdoc import CleepDoc
-from cleep.libs.tests.lib import TestLib
-import unittest
 import logging
+import os
+import unittest
 from unittest.mock import Mock
+
+from cleep.libs.internals.cleepdoc import CleepDoc
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
+
 class CustomException(Exception):
     pass
+
 
 class DummyApp:
     def command_without_doc(self):
@@ -259,9 +259,7 @@ class DummyApp:
         """
         pass
 
-    def command_arg_unnecessary_formats(
-        self, param1, param2, param3, param4, param5, param6
-    ):
+    def command_arg_unnecessary_formats(self, param1, param2, param3, param4, param5, param6):
         """
         Short description
 
@@ -311,6 +309,33 @@ class DummyApp:
 
         Returns:
             MyType: my custom return type
+        """
+        pass
+
+    def command_return_builtin_union(self):
+        """
+        Short description
+
+        Returns:
+            str|None: builtin union return type
+        """
+        pass
+
+    def command_return_custom_union(self):
+        """
+        Short description
+
+        Returns:
+            MyType|str: mixed custom union return type
+        """
+        pass
+
+    def command_arg_builtin_union(self, param):
+        """
+        Short description
+
+        Args:
+            param (int|None): builtin union param
         """
         pass
 
@@ -439,7 +464,7 @@ class DummyApp:
         Short description
 
         Raises:
-            Exception: 
+            Exception:
         """
         pass
 
@@ -448,7 +473,7 @@ class CleepDocTests(unittest.TestCase):
     def setUp(self):
         logging.basicConfig(
             level=LOG_LEVEL,
-            format=u"%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
+            format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
         )
 
         self.cd = CleepDoc()
@@ -662,9 +687,7 @@ class CleepDocTests(unittest.TestCase):
                 "returns": [
                     {
                         "description": "True if successful, False otherwise. The return type is optional and may be specified at the beginning of the ``Returns`` section followed by a colon. The ``Returns`` section may span multiple lines and paragraphs. Following lines should be indented to match the first line. The ``Returns`` section supports any reStructuredText formatting, including literal blocks",
-                        "formats": [
-                            "{'param1': param1,'param2': param2,\"param3\": param3}"
-                        ],
+                        "formats": ["{'param1': param1,'param2': param2,\"param3\": param3}"],
                         "type": "bool",
                     }
                 ],
@@ -790,9 +813,7 @@ class CleepDocTests(unittest.TestCase):
         self.assertDictEqual(
             valid,
             {
-                "errors": [
-                    "[global args] Command arguments differs from doc ['param1'] and from command declaration []"
-                ],
+                "errors": ["[global args] Command arguments differs from doc ['param1'] and from command declaration []"],
                 "valid": False,
                 "warnings": [],
             },
@@ -807,9 +828,7 @@ class CleepDocTests(unittest.TestCase):
         self.assertDictEqual(
             valid,
             {
-                "errors": [
-                    "[arg param1] This argument does not exist in command signature"
-                ],
+                "errors": ["[arg param1] This argument does not exist in command signature"],
                 "valid": False,
                 "warnings": [],
             },
@@ -940,9 +959,7 @@ class CleepDocTests(unittest.TestCase):
             {
                 "errors": [],
                 "valid": True,
-                "warnings": [
-                    "[arg param] It's not adviced to publish more than one format for an argument"
-                ],
+                "warnings": ["[arg param] It's not adviced to publish more than one format for an argument"],
             },
         )
 
@@ -1004,6 +1021,59 @@ class CleepDocTests(unittest.TestCase):
             },
         )
 
+    def test_is_command_doc_valid_return_builtin_union(self):
+        cmd = getattr(self.dummy, "command_return_builtin_union")
+
+        valid = self.cd.is_command_doc_valid(cmd)
+        logging.debug("Result: %s", valid)
+
+        self.assertDictEqual(
+            valid,
+            {
+                "errors": [],
+                "valid": True,
+                "warnings": [],
+            },
+        )
+
+    def test_is_command_doc_valid_return_custom_union(self):
+        cmd = getattr(self.dummy, "command_return_custom_union")
+
+        valid = self.cd.is_command_doc_valid(cmd)
+        logging.debug("Result: %s", valid)
+
+        self.assertDictEqual(
+            valid,
+            {
+                "errors": [],
+                "valid": True,
+                "warnings": [
+                    "[return custom<MyType|str>] It is not adviced to use custom type. Prefer using built-in ones (int, float, bool, str, tuple, dict, list)"
+                ],
+            },
+        )
+
+    def test_is_command_doc_valid_arg_builtin_union(self):
+        cmd = getattr(self.dummy, "command_arg_builtin_union")
+
+        valid = self.cd.is_command_doc_valid(cmd)
+        logging.debug("Result: %s", valid)
+
+        self.assertDictEqual(
+            valid,
+            {
+                "errors": [],
+                "valid": True,
+                "warnings": [],
+            },
+        )
+
+    def test_str_to_type_builtin_union(self):
+        self.assertEqual(self.cd.str_to_type("str|None"), "str|None")
+        self.assertEqual(self.cd.str_to_type("int | none"), "int|None")
+        self.assertEqual(self.cd.str_to_type("MyType"), "custom<MyType>")
+        self.assertEqual(self.cd.str_to_type("MyType|str"), "custom<MyType|str>")
+
     def test_is_command_doc_valid_return_missing_type(self):
         cmd = getattr(self.dummy, "command_return_missing_type")
 
@@ -1013,9 +1083,7 @@ class CleepDocTests(unittest.TestCase):
         self.assertDictEqual(
             valid,
             {
-                "errors": [
-                    "[return None] Return type is mandatory. Please specify one"
-                ],
+                "errors": ["[return None] Return type is mandatory. Please specify one"],
                 "valid": False,
                 "warnings": [],
             },
@@ -1197,11 +1265,9 @@ class CleepDocTests(unittest.TestCase):
         valid = self.cd.is_command_doc_valid(cmd)
         logging.debug("Result: %s", valid)
 
-        self.assertDictEqual(valid, {
-            "valid": False,
-            "errors": ["[raise Exception] Raise description is missing"],
-            "warnings": []
-        })
+        self.assertDictEqual(
+            valid, {"valid": False, "errors": ["[raise Exception] Raise description is missing"], "warnings": []}
+        )
 
     def test_is_command_doc_valid_with_details(self):
         cmd = getattr(self.dummy, "command_arg_unnecessary_formats")
@@ -1223,40 +1289,17 @@ class CleepDocTests(unittest.TestCase):
                 "valid": False,
                 "warnings": [],
                 "details": {
-                    'args': {
-                        'param1': {
-                            'errors': ['Simple argument of type str should not be explained'],
-                            'warnings': []
-                        },
-                        'param2': {
-                            'errors': ['Simple argument of type int should not be explained'],
-                            'warnings': []
-                        },
-                        'param3': {
-                            'errors': ['Simple argument of type float should not be explained'],
-                            'warnings': []
-                        },
-                        'param4': {
-                            'errors': ['Simple argument of type str should not be explained'],
-                            'warnings': []
-                        },
-                        'param5': {
-                            'errors': ['Simple argument of type str should not be explained'],
-                            'warnings': []
-                        },
-                        'param6': {
-                            'errors': ['Simple argument of type bool should not be explained'],
-                            'warnings': []
-                        }
+                    "args": {
+                        "param1": {"errors": ["Simple argument of type str should not be explained"], "warnings": []},
+                        "param2": {"errors": ["Simple argument of type int should not be explained"], "warnings": []},
+                        "param3": {"errors": ["Simple argument of type float should not be explained"], "warnings": []},
+                        "param4": {"errors": ["Simple argument of type str should not be explained"], "warnings": []},
+                        "param5": {"errors": ["Simple argument of type str should not be explained"], "warnings": []},
+                        "param6": {"errors": ["Simple argument of type bool should not be explained"], "warnings": []},
                     },
-                    'global': {'errors': [], 'warnings': []},
-                    'raises': {},
-                    'returns': {}
-                }
+                    "global": {"errors": [], "warnings": []},
+                    "raises": {},
+                    "returns": {},
+                },
             },
         )
-
-
-if __name__ == "__main__":
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_cleepdoc.py; coverage report -m -i
-    unittest.main()

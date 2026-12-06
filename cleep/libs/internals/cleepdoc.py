@@ -1,8 +1,9 @@
-from inspect import getdoc, signature, Signature
 import logging
 import re
 from ast import literal_eval
-from docstring_parser import parse, DocstringStyle, ParseError
+from inspect import Signature, getdoc, signature
+
+from docstring_parser import DocstringStyle, ParseError, parse
 
 MIN_DESCRIPTION_LEN = 10
 LITERAL_BLOCKS_REGEX = r"::\s+(\{(?:(?!::).)*\}|\[(?:(?!::).)*\]|\((?:(?!::).)*\))"
@@ -75,9 +76,7 @@ class CleepDoc:
                 "long": parsed_doc.long_description,
             },
             "args": self.__docstring_params_to_dict(parsed_doc.params),
-            "returns": self.__docstring_returns_to_dict(
-                parsed_doc.many_returns or parsed_doc.returns
-            ),
+            "returns": self.__docstring_returns_to_dict(parsed_doc.many_returns or parsed_doc.returns),
             "raises": self.__docstring_raises_to_dict(parsed_doc.raises),
             "deprecated": self.__docstring_deprecation_to_dict(parsed_doc.deprecation),
         }
@@ -120,11 +119,7 @@ class CleepDoc:
             command_signature = signature(command)
             # Bound methods already omit self; unbound/class functions include it.
             # Always ignore self so both forms validate the same way.
-            command_args = {
-                name: param
-                for name, param in command_signature.parameters.items()
-                if name != "self"
-            }
+            command_args = {name: param for name, param in command_signature.parameters.items() if name != "self"}
 
             # descriptions
             if (
@@ -255,50 +250,29 @@ class CleepDoc:
             func_def,
             type(func_def),
         )
-        if (
-            doc_arg["name"] in command_args
-            and func_def != Signature.empty
-            and func_def != doc_def
-        ):
+        if doc_arg["name"] in command_args and func_def != Signature.empty and func_def != doc_def:
             errors.append(
                 f"Default value differs: from doc {doc_def}, from function {func_def}. See https://sphinxcontrib-napoleon.readthedocs.io/en/latest/example_google.html"
             )
 
         # check optional flag
-        if (
-            doc_arg["name"] in command_args
-            and func_def != Signature.empty
-            and doc_arg["optional"] in (None, False)
-        ):
+        if doc_arg["name"] in command_args and func_def != Signature.empty and doc_arg["optional"] in (None, False):
             errors.append(
                 "Optional flag is missing in arg documentation. See https://sphinxcontrib-napoleon.readthedocs.io/en/latest/example_google.html"
             )
 
         # check formats
         if len(doc_arg["formats"]) > 1:
-            warnings.append(
-                "It's not adviced to publish more than one format for an argument"
-            )
-        if (
-            doc_arg["type"] in ("tuple", "dict", "list")
-            and len(doc_arg["formats"]) == 0
-        ):
-            errors.append(
-                f"It's mandatory to explain {doc_arg['type']} content for complex argument"
-            )
-        if (
-            doc_arg["type"] in ("int", "float", "bool", "str")
-            and len(doc_arg["formats"]) != 0
-        ):
-            errors.append(
-                f"Simple argument of type {doc_arg['type']} should not be explained"
-            )
+            warnings.append("It's not adviced to publish more than one format for an argument")
+        if doc_arg["type"] in ("tuple", "dict", "list") and len(doc_arg["formats"]) == 0:
+            errors.append(f"It's mandatory to explain {doc_arg['type']} content for complex argument")
+        if doc_arg["type"] in ("int", "float", "bool", "str") and len(doc_arg["formats"]) != 0:
+            errors.append(f"Simple argument of type {doc_arg['type']} should not be explained")
 
         return {
             "errors": errors,
             "warnings": warnings,
         }
-
 
     def __check_return(self, doc_return):
         """
@@ -322,9 +296,7 @@ class CleepDoc:
 
         # check type
         if doc_return["type"] in ("None", None):
-            errors.append(
-                "Return type is mandatory. Please specify one"
-            )
+            errors.append("Return type is mandatory. Please specify one")
         if CUSTOM_TAG in doc_return["type"]:
             warnings.append(
                 "It is not adviced to use custom type. Prefer using built-in ones (int, float, bool, str, tuple, dict, list)"
@@ -332,29 +304,15 @@ class CleepDoc:
 
         # check description
         if len(doc_return["description"]) == 0:
-            errors.append(
-                "Return description is missing"
-            )
+            errors.append("Return description is missing")
 
         # check formats
         if len(doc_return["formats"]) > 1:
-            warnings.append(
-                "It's not adviced to publish more than one format for a returned value"
-            )
-        if (
-            doc_return["type"] in ("tuple", "dict", "list")
-            and len(doc_return["formats"]) == 0
-        ):
-            errors.append(
-                f"It's mandatory to explain {doc_return['type']} content for complex returned data"
-            )
-        if (
-            doc_return["type"] in ("int", "float", "bool", "str")
-            and len(doc_return["formats"]) != 0
-        ):
-            errors.append(
-                f"Simple returned data of type {doc_return['type']} should not be explained"
-            )
+            warnings.append("It's not adviced to publish more than one format for a returned value")
+        if doc_return["type"] in ("tuple", "dict", "list") and len(doc_return["formats"]) == 0:
+            errors.append(f"It's mandatory to explain {doc_return['type']} content for complex returned data")
+        if doc_return["type"] in ("int", "float", "bool", "str") and len(doc_return["formats"]) != 0:
+            errors.append(f"Simple returned data of type {doc_return['type']} should not be explained")
 
         return {
             "errors": errors,
@@ -410,9 +368,7 @@ class CleepDoc:
             if parsed_doc.style != DocstringStyle.GOOGLE:  # pragma: no cover
                 raise Exception("Only Google style docstring is supported")
         except ParseError as error:
-            raise Exception(
-                f"Invalid '{command.__name__}' documentation content"
-            ) from error
+            raise Exception(f"Invalid '{command.__name__}' documentation content") from error
 
         return parsed_doc
 
@@ -438,7 +394,7 @@ class CleepDoc:
         """
         returns = []
         for docstring_return in docstring_returns or []:
-            (literals, description) = self.__get_literal_blocks(docstring_return.description)
+            literals, description = self.__get_literal_blocks(docstring_return.description)
 
             returns.append(
                 {
@@ -475,7 +431,7 @@ class CleepDoc:
         """
         params = []
         for docstring_param in docstring_params or []:
-            (literals, description) = self.__get_literal_blocks(docstring_param.description)
+            literals, description = self.__get_literal_blocks(docstring_param.description)
 
             params.append(
                 {
@@ -559,7 +515,13 @@ class CleepDoc:
 
         Returns:
             any: real type according to input string
+
+        Notes:
+            ``custom<...>`` marks a non-builtin type (e.g. a class). Unions of
+            builtins such as ``str|None`` stay unwrapped; a union that includes
+            a custom type is still tagged ``custom<...>``.
         """
+
         def is_builtin_class(exp):
             try:
                 eval(exp)
@@ -569,6 +531,15 @@ class CleepDoc:
 
         if type_str is None:
             return "None"
+
+        # Union of types (e.g. str|None): keep as-is when all members are builtins
+        if "|" in str(type_str):
+            parts = [part.strip() for part in str(type_str).split("|") if part.strip()]
+            converted = [CleepDoc.str_to_type(part) for part in parts]
+            if any(CUSTOM_TAG in part for part in converted):
+                return f"{CUSTOM_TAG}<{type_str}>"
+            return "|".join(converted)
+
         type_lower = type_str.lower()
         if type_lower in ("str", "string"):
             return str.__name__
@@ -584,6 +555,8 @@ class CleepDoc:
             return list.__name__
         if type_lower == "tuple":
             return tuple.__name__
+        if type_lower == "none":
+            return "None"
         if type_str == "Exception":
             return Exception.__name__
         if is_builtin_class(type_str):

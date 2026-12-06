@@ -1,14 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*
 
+import copy
 import logging
 import platform
-import copy
+
+from sentry_sdk import capture_exception as SentryCaptureException
+from sentry_sdk import capture_message as SentryCaptureMessage
+from sentry_sdk import configure_scope
 from sentry_sdk import init as SentryInit
 from sentry_sdk import push_scope as SentryPushScope
-from sentry_sdk import capture_message as SentryCaptureMessage
-from sentry_sdk import capture_exception as SentryCaptureException
-from sentry_sdk import configure_scope
+
 import cleep.libs.internals.tools as Tools
 
 
@@ -89,9 +91,7 @@ class CrashReport:
                 scope.set_tag("raspberrypi_revision", infos["revision"])
                 scope.set_tag("raspberrypi_pcbrevision", infos["pcbrevision"])
             except Exception as error:  # pragma: no cover
-                self.logger.debug(
-                    "Application is not running on a raspberry pi: %s" % str(error)
-                )
+                self.logger.debug("Application is not running on a raspberry pi: %s" % str(error))
 
     def __filter_exception(self, event, hint):  # pragma: no cover
         """

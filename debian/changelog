@@ -1,36 +1,86 @@
-cleep (0.1.4) unstable; urgency=low
-  * Fixed UI: fix small UI sync issues
-  * Fixed core: fix issue generating doc
+cleep (0.2.0) unstable; urgency=low
 
- -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Wed, 11 Sep 2026 07:05:00 +0200
-
-cleep (0.1.3) unstable; urgency=low
-  * Updated rpios: build for latest bullseye20250506
-  * Fixed core: lib lsblk issue after new rpios version
-
- -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Wed, 04 Sep 2026 07:05:00 +0200
-
-cleep (0.1.2) unstable; urgency=low
-  * Fixed bin: dry-run no longer shadows dry_run() (CI smoke test)
-  * Fixed package: ship zope.interface / zope.event pins required by gevent
-  * Fixed package: quieter deb build (setuptools license/packages, debian Depends)
-  * Fixed package: get-pip URL for Python 3.9 (bullseye) in preinst
-  * Fixed docker: drop apt-get upgrade in CI Dockerfile (too slow on Pi)
-  * Fixed tests: libs.tests init for app CI
-  * Changed CI: Drone pipelines removed (Woodpecker in cleep-ci)
-
- -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Wed, 26 Aug 2026 07:05:00 +0200
-
-cleep (0.1.1) unstable; urgency=low
-  * Fixed package: add parameters app system dependencies
-  * Fixed package: add packages.list file
-  * Fixed CI: install system dependencies during CI steps
-  * Fixed CI: fix market freezed version
-  * Updated Core: enable SSL by default
-
- -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Sun, 12 Nov 2024 22:00:00 +0100
-
-cleep (0.1.0) unstable; urgency=low
+  * Fixed tests: CleepConf functional test expects get_rpc_config() tuple (host, port), not dict
+  * Added ui: config-color design-system row (native colour swatch + optional hex + save button)
+  * Added core: mandatory-modules-branches.json maps each mandatory app to the git branch/ref used by cigetmods during core builds
+  * Fixed ui: config-comment right value uses the same `.config-item-value` rail as config-basic noForm (aligns with config-button)
+  * Fixed core: CleepDoc str_to_type handles None and builtin unions (str|None); custom unions stay tagged
+  * Fixed ui: do not hard-reload the SPA on `system.cleep.needrestart` (keeps dialogs open; toolbar Restart stays the path to apply)
+  * Fixed core: inventory `local` flag from market via AppsSources/ModulesJson (orthogonal to installed; no hardcoded market paths)
+  * Updated deps: bottle 0.13.5 (security release; Python 3.9 OK)
+  * Updated deps: requests 2.32.5 (CVE-2024-35195, CVE-2024-47081; Python 3.9 ceiling)
+  * Updated deps: sentry-sdk 1.45.1 (CVE-2024-40647)
+  * Updated deps: gevent 26.7.0 prebuild + greenlet 3.2.5 (CVE-2023-41419; last gevent on Python 3.9)
+  * Updated deps: zope.interface 7.2, zope.event 5.1, netifaces2 0.0.22, python-dateutil 2.9.0.post0, simplejson 3.20.2, certifi 2026.11.20
+  * Updated deps: setuptools<82 (gevent.monkey / pkg_resources; owned by core requirements, not CI)
+  * Updated test deps: coverage 7.10.7, responses 0.26.3
+  * Added core: improve cache disabling when needed (cleepapp-developer)
+  * Added core: authenticated GET /firmware/<app>/<file> for installed Pico packages (path-safe)
+  * Added core: Pico firmware package contract (zip + sidecar .manifest) and APP_FIRMWARE_PATH
+  * Changed core: Pico firmwares author as firmwares/<slug>/ + firmware.manifest; CLI builds zip/id/date/hash; schema_version/version; kinds uf2|micropython
+  * Changed core: uf2 sources use CMakeLists.txt + .build/payload.uf2 stamp (no committed UF2); firmwares_uf2_readiness helper for Analyze gate
+  * Remove /logs endpoint
+  * Updated core: Raspberry Pi revision codes (2B a02042, Pi5 1GB, CM5/CM5 Lite 16GB, Pi 500+)
+  * Added ui: config-tabs cl-sync-url="false" to skip ?tab= sync (dialogs / nested wizards)
+  * Added ui: config-tabs cl-fill (stretch to host) and cl-disabled-tabs (wizard lock-ahead)
+  * Fixed ui: config-basic read-only values align to the right (noForm side no longer flexes)
+  * Fixed ui: overlay cl-loading-bar on the title bar (64px shell) so it no longer adds height under the header
+  * Fixed ui: config-select empty option uses ng-value so Automatic/None label stays selected
+  * Fixed ui: show config-select empty option (cl-empty) even when the list has entries
+  * Fixed ui: clamp config-select md-select menus that overflow the right viewport edge
+  * Added core: Desktop-only LAN gateway (rpcserver loopback hook + gateway_proxy + CleepRemoteAccessModule owns token/proxy/peers; providers only open the tunnel)
+  * Changed core: move LAN gateway ownership into CleepRemoteAccessModule (_setup_lan_gateway / get_gateway_*) so ngrok/Tailscale stay tunnel-only
+  * Added core: persistent device uuid in cleep.conf (CleepConf / Cleep.get_device_uuid); exposed on CleepExternalBus peer device info
+  * Added core: implement way to retrieve updated remote url from cleep-desktop
+  * Added tests: functional command suites per wrapper as `test_*_functional.py` (real OS binaries, API contract) behind CLEEP_FUNCTIONAL_TESTS / pytest marker `functional`
+  * Changed tests: rename UNITTEST_FUNC gate to CLEEP_FUNCTIONAL_TESTS; lsblk/lsmod/ifconfig unit tests are mocked (no longer depend on hardware)
+  * Fixed core: exclude app_paths_for from RPC command list; fix get_app_documentation exception log format
+  * Updated tests: migrate core suite to pytest (package imports, pytest.ini)
+  * Updated tests: TestSession works without unittest.TestCase; add cleep_session fixture
+  * Fixed core: EndlessConsole always reaps its process group (avoids orphaned children after Ctrl-C)
+  * Fixed tests: BusClient pull mock yields under gevent (suite freeze around test_start_stop on RPi)
+  * Added core: improve security limiting application to access on some scoped dirs
+  * Updated core: critical resources redesign (static catalogue, sessions, priorities, timeout steal, MODULE_NAME identity); permanent conflict = first wins, second app stays on-demand
+  * Updated core: RPC listens for static UI while apps configure; app APIs return 503 until ready (/health reports starting)
+  * Updated core: lighter module discovery (filesystem scan, single import, filtered events/formatters bootstrap) and bounded configure join
+  * Fixed core: inventory sets core_join only after its bus pull loop starts (avoids NoResponse on early _on_start commands)
+  * Fixed core: get_modules no longer embeds live get_module_config (was blocking inventory bus for seconds via network/ifconfig)
+  * Added ui: config-table component for tabular config data (optional header)
+  * Fixed ui: do not show "Connection lost" while cleep-cli source sync is in progress
+  * Added core: CleepExternalBus exposes inventory-backed peer device info (auth, remoteaccess) as a dict for any external bus
+  * Added core: inventory stores effective HTTP auth status for cleepbus peer headers
+  * Added core: harden RPC server to resolve only requests from the same network
+  * Added core: add CleepRemoteAccessModule to publish remote access url
+  * Added core: add config-tabs in design system
+  * Updated core: harden RPC server making mandatory all RPC routes. Start local socket for cleep-cli usage
+  * Updated core: harden RPC server (auth on inventory/poll register/reloadauth, safe uploads, no XFF bypass)
+  * Updated core: modernize internal message bus (waitable queues, timeout cancel, RPC registry, split modules)
+  * Breaking: move all install/update for apps, os and Cleep in cleepapp-update
+  * Updated ui: Apps toolbar / back links use update applications page
+  * Added ui: pages desc.json "core" flag hides default page toolbar for CORE_MODULES apps
+  * Fixed ui: use correct cl-loading-bar tag in shell (was cleep-loading-bar)
+  * Added ui: optional action button on config-section (label, icon, click)
+  * Added ui: add config-collapse panel component
+  * Updated ui: remove unused AngularJS dependency injections
+  * Updated ui: fatal module toast during config/page panel load; milder error toast at runtime
+  * Updated ui: hard reload interface after Cleep restart reconnect and after app updates
+  * Fixed ui: unlock installed apps card after failed update
+  * Fixed ui: show update failure on installed apps without requiring pending restart
+  * Fixed ui: "Update failed, see logs" opens Update app logs for that application
+  * Fixed ui: avoids stuck "connection lost" during fast SFTP sync
+  * Updated core: inject app paths during app install script execution
+  * Updated core: create app paths during install+update process
+  * Updated core: improve code libs coverage
+  * Updated ui: change toast position (bottom right)
+  * Updated tests: move AnyArg and PatternArg from session to common
+  * Added core: add funcs to register/unregister access point urls
+  * Fixed core: fix cicheckdoc response output
+  * Added core: add systemctl lib
+  * Fixed ui: install app does not properly refresh apps list
+  * Fixed core: fix issue in check_parameters function
+  * Updated core: add device update timestamp
+  * Fixed components: fix error in config component library
+  * Fixed ui: change way to sync devices data
   * Fixed core: bump dependencies and fix breaking changes (netifaces)
   * Fixed core: #1408 fix /logs endpoint
   * Added core: add https support to RPC server
@@ -52,12 +102,50 @@ cleep (0.1.0) unstable; urgency=low
   * Updated core: libs improvements (tests session, console)
   * Added core: add thermostat profile
   * Updated core: use native unittest.mock lib instead of mock
-  * Update core: improve CI
-  * Update core: use python3.9
+  * Updated core: improve CI
+  * Updated core: use python3.9
+  * Fixed core: problem with app compat field during market sync
 
- -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Sun, 17 Mar 2024 11:00:00 +0200
+ -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Wed, 02 Dec 2026 23:00:00 +0100
+
+cleep (0.1.4) unstable; urgency=low
+
+  * Fixed UI: fix small UI sync issues
+  * Fixed core: fix issue generating doc
+
+ -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Wed, 11 Sep 2026 07:05:00 +0200
+
+cleep (0.1.3) unstable; urgency=low
+
+  * Updated rpios: build for latest bullseye20250506
+  * Fixed core: lib lsblk issue after new rpios version
+
+ -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Wed, 04 Sep 2026 07:05:00 +0200
+
+cleep (0.1.2) unstable; urgency=low
+
+  * Fixed bin: dry-run no longer shadows dry_run() (CI smoke test)
+  * Fixed package: ship zope.interface / zope.event pins required by gevent
+  * Fixed package: quieter deb build (setuptools license/packages, debian Depends)
+  * Fixed package: get-pip URL for Python 3.9 (bullseye) in preinst
+  * Fixed docker: drop apt-get upgrade in CI Dockerfile (too slow on Pi)
+  * Fixed tests: libs.tests init for app CI
+  * Changed CI: Drone pipelines removed (Woodpecker in cleep-ci)
+
+ -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Wed, 26 Aug 2026 07:05:00 +0200
+
+cleep (0.1.1) unstable; urgency=low
+
+  * Fixed package: add parameters app system dependencies
+  * Fixed package: add packages.list file
+  * Fixed CI: install system dependencies during CI steps
+  * Fixed CI: fix market freezed version
+  * Updated Core: enable SSL by default
+
+ -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Sun, 12 Nov 2024 22:00:00 +0100
 
 cleep (0.0.30) unstable; urgency=low
+
   * Fixed core: #1383 Cleep install fails due to missing dependency
   * Changed core: Handle application asset and bin paths
   * Fixed core: fix typo issue in inventory
@@ -69,8 +157,9 @@ cleep (0.0.30) unstable; urgency=low
   * Changed core: readwrite lib disable during CI
 
  -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Sun, 15 Jan 2023 15:00:00 +0200
-    
+
 cleep (0.0.29) unstable; urgency=low
+
   * Added UI: close dialog after device has restarted
   * Added lib: log script errors during module installation
   * Added deps: remove parameters app dependencies from core
@@ -107,7 +196,7 @@ cleep (0.0.29) unstable; urgency=low
 cleep (0.0.28) unstable; urgency=low
 
   * Frontend: auto sync devices content on event. Apps don't have to do it by
-  their own
+  * their own
   * Install: improve python dependency installation (use same file reference)
   * Libs: replace urllib3 use by requests
   * Libs: handle local package installation
@@ -292,7 +381,7 @@ cleep (0.0.14) unstable; urgency=low
 cleep (0.0.13) unstable; urgency=low
 
   * Remove completely all modules. Now they are external parts even system
-  modules
+  * modules
   * Remove all formatters and keep only profiles
   * Fix some bugs and improve cleepos
   * Modules are only loaded by inventory now
@@ -312,21 +401,21 @@ cleep (0.0.12) unstable; urgency=low
 cleep (0.0.11) unstable; urgency=low
 
   * Add parameters module to handle generic device configuration (timezone,
-  hostname)
+  * hostname)
   * Remove implemented stuff in parameters module from system module
   * Implement system event flag to filter system event easily
   * Fix issues in cleep filesystem
   * Implement updates in system module for raspiot and modules
   * Externalize properly modules to make them installable and updatable (in
-  python and angular). Load dynamically angular modules.
+  * python and angular). Load dynamically angular modules.
   * Implement Sentry to report crash
   * Improve network module: recognize multiple wifi interfaces, fix bugs,
-  rewrite some code
+  * rewrite some code
   * Inventory module is now the only way to load modules (and all related
-  stuff)
+  * stuff)
   * Fix bug in audio module
   * Major improvements on core: protect from crash (prepare for developers),
-  improve command line options (debug, disable readonly...)
+  * improve command line options (debug, disable readonly...)
   * Improve loader on UI
 
  -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Fri, 27 Jul 2018 14:30:00 +0000
@@ -340,7 +429,7 @@ cleep (0.0.10) unstable; urgency=low
   * Add some new libs: alsa, sox...
   * Network module completely rewriten
   * Fix bug in bus when raspi is connected to network after it starts: issue
-  with purge when time is synced
+  * with purge when time is synced
   * Bugs fixes
   * Sounds module improvements
 
@@ -349,13 +438,13 @@ cleep (0.0.10) unstable; urgency=low
 cleep (0.0.9) unstable; urgency=low
 
   * Implement external bus for communication between all cleep devices. It
-  also allows CleepDesktop to detect Cleep devices connected (This replace
-  Zeroconf use)
+  * also allows CleepDesktop to detect Cleep devices connected (This replace
+  * Zeroconf use)
   * Improve Raspiot startup: no more BusNotReady exception if event sent too
-    quickly, modules sync before starting webserver, handle delayed events.
+  * quickly, modules sync before starting webserver, handle delayed events.
   * Improve system module (particularly for astral process)
   * Improve installation: install or update pip at install, do not remove
-  requirements.txt file after python dependencies installed.
+  * requirements.txt file after python dependencies installed.
   * Smart raspiot.conf file handling
   * Handle module country: display only useful modules for user
   * Implement raspiot automatic update
@@ -367,7 +456,7 @@ cleep (0.0.8) unstable; urgency=low
 
   * Update messageboard module to fit new ui style
   * Smart connect between service modules and provider modules: concept of
-  providers/profiles/formatters
+  * providers/profiles/formatters
   * Better unicode handling to prevent encoding errors
   * Handle /boot/config.txt file
   * Handle /boot/cmdline.txt file

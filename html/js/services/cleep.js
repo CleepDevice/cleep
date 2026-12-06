@@ -1,3 +1,5 @@
+/*global angular*/
+
 /**
  * Cleep services
  * Handles :
@@ -6,10 +8,10 @@
  */
 angular
 .module('Cleep')
-.service('cleepService', ['$injector', '$q', 'toastService', 'rpcService', '$http', '$ocLazyLoad', '$templateCache', '$rootScope',
-function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $rootScope) {
+.service('cleepService', ['$injector', '$q', 'toastService', 'rpcService', '$http', '$ocLazyLoad', '$templateCache', '$rootScope', '$timeout', '$window',
+function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $rootScope, $timeout, $window) {
 
-    var self = this;
+    const self = this;
     self.__deferredModules = $q.defer();
     self.__deferredEvents = $q.defer();
     self.__deferredRenderers = $q.defer();
@@ -17,8 +19,6 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
     self.devices = [];
     self.devicesRevision = 0;
     self.modules = {};
-    self.installableModules = {};
-    self.modulesUpdates = {};
     self.renderers = {};
     self.events = {};
     self.drivers = {};
@@ -26,37 +26,124 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
     self.widgetConfigs = {};
 
     /**
+     * True when the UI runs inside a CleepDesktop device webview.
+     * Detects rpcserver inject (``window.__CLEEP_DESKTOP__``), host CSS class,
+     * or ``?cleepdesktop=1`` query flag.
+     * @returns {boolean}
+     */
+    self.isEmbeddedInDesktop = function() {
+        return Boolean($window.__CLEEP_DESKTOP__)
+            || ($window.document && $window.document.documentElement
+                && $window.document.documentElement.classList.contains('cleep-desktop-embed'))
+            || /(?:^|[?&])cleepdesktop=1(?:&|$)/.test($window.location.search || '');
+    };
+
+    /**
+     * Return True when a load/network error is likely transient
+     * (device restart, SFTP sync, short connection drop...).
+     */
+    self.__isTransientLoadError = function(err) {
+        if (!err) {
+            return false;
+        }
+        if (err === 'Connection problem') {
+            return true;
+        }
+        if (typeof err.status === 'number' && (err.status === -1 || err.status === 0)) {
+            return true;
+        }
+        if (err.message && /Unable to load|Failed to load|ERR_CONNECTION|Network Error/i.test(err.message)) {
+            return true;
+        }
+        if (typeof err === 'string' && /Unable to load|Failed to load|ERR_CONNECTION|Connection problem|request failed/i.test(err)) {
+            return true;
+        }
+        return false;
+    };
+
+    /**
+     * Retry a promise-returning function on transient failures.
+     * @param fn: function returning a promise
+     * @param options: { maxAttempts, delayMs, label }
+     */
+    self.withLoadRetry = function(fn, options) {
+        options = options || {};
+        const maxAttempts = options.maxAttempts || 5;
+        const delayMs = options.delayMs || 800;
+        const label = options.label || 'asset';
+        const deferred = $q.defer();
+
+        const attempt = function(n) {
+            $q.when(fn())
+                .then(function(result) {
+                    deferred.resolve(result);
+                }, function(err) {
+                    if (n >= maxAttempts || !self.__isTransientLoadError(err)) {
+                        deferred.reject(err);
+                        return;
+                    }
+                    console.warn(
+                        'Transient error loading ' + label + ' (attempt ' + n + '/' + maxAttempts + '), retrying...',
+                        err
+                    );
+                    $timeout(function() {
+                        attempt(n + 1);
+                    }, delayMs * n);
+                });
+        };
+        attempt(1);
+        return deferred.promise;
+    };
+
+    /**
+     * HTTP GET with retry on transient errors.
+     */
+    self.httpGetWithRetry = function(url, config) {
+        return self.withLoadRetry(function() {
+            return $http.get(url, config);
+        }, {
+            label: url,
+            maxAttempts: 5,
+            delayMs: 800,
+        });
+    };
+
+    /**
+     * ocLazyLoad with retry on transient errors.
+     */
+    self.lazyLoadWithRetry = function(loadConfig) {
+        const files = loadConfig && loadConfig.files ? loadConfig.files : loadConfig;
+        const label = Array.isArray(files) ? files.join(',') : 'lazyload';
+        return self.withLoadRetry(function() {
+            return $ocLazyLoad.load(loadConfig);
+        }, {
+            label: label,
+            maxAttempts: 5,
+            delayMs: 800,
+        });
+    };
+
+    /**
      * Load Cleep config
      */
     self.loadConfig = function() {
-        var config;
+        let config;
+
+        // Allow callers waiting on modules after a reconnect/reload
+        if (self.__deferredModules === null) {
+            self.__deferredModules = $q.defer();
+        }
 
         return rpcService.getConfig()
             .then(function(resp) {
                 config = resp.data;
-                return self.refreshModulesUpdates();
+                return self._setModules(config.modules);
             })
             .then(function() {
-                return self._setModules(config.modules);
-            })  
-            .then(function() {
-                // set other stuff
                 self._setDevices(config.devices);
                 self._setRenderers(config.renderers);
                 self._setEvents(config.events);
                 self._setDrivers(config.drivers);
-
-                // load installable modules if necessary
-                if(Object.keys(self.installableModules).length>0) {
-                    return self.getInstallableModules();
-                } else {
-                    return $q.resolve(null);
-                }
-            })
-            .then(function(installableModules) {
-                if(installableModules) {
-                    self.installableModules = installableModules;
-                }
             });
     };
 
@@ -67,8 +154,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return object { js:[], html:[] }
      */
     self.__getModuleGlobalFiles = function(module, desc) {
-        // init
-        var files = {
+        const files = {
             'js': [],
             'html': [],
             'css': []
@@ -80,38 +166,22 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
 
         // get global files
         if (desc.global && desc.global.js) {
-            for (var i=0; i<desc.global.js.length; i++) {
-                files.js.push(self.modulesPath + module + '/' + desc.global.js[i]);
+            for (const globalJs of desc.global.js) {
+                files.js.push(cleepAssetUrl(self.modulesPath + module + '/' + globalJs));
             }
         }
         if (desc.global && desc.global.html) {
-            for (var i=0; i<desc.global.html.length; i++) {
-                files.html.push(self.modulesPath + module + '/' + desc.global.html[i]);
+            for (const globalHtml of desc.global.html) {
+                files.html.push(cleepAssetUrl(self.modulesPath + module + '/' + globalHtml));
             }
         }
         if (desc.global && desc.global.css) {
-            for (var i=0; i<desc.global.css.length; i++) {
-                files.css.push(self.modulesPath + module + '/' + desc.global.css[i]);
+            for (const globalCss of desc.global.css) {
+                files.css.push(cleepAssetUrl(self.modulesPath + module + '/' + globalCss));
             }
         }
 
         return files;
-    };
-
-    /**
-     * Sync to object updating source with specified update data.
-     * This function keep source memory address
-     */
-    self.__syncObject = function(source, update) {
-        // add/update existing items
-        Object.assign(source, update);
-
-        // delete non existing items from update
-        for (var key of Object.keys(source)) {
-            if (!(key in update)) {
-                delete source[key];
-            }
-        }
     };
 
     /**
@@ -121,7 +191,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise
      */
     self.__loadJsFiles = function(jsFiles) {
-        return $ocLazyLoad.load({
+        return self.lazyLoadWithRetry({
             'cache': false,
             'reconfig': true,
             'rerun': true,
@@ -137,8 +207,9 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise
      */
     self.__loadCssFiles = function(cssFiles) {
-        return $ocLazyLoad.load(cssFiles, {
-            cache: false
+        return self.lazyLoadWithRetry({
+            cache: false,
+            files: cssFiles,
         });
     };
 
@@ -150,33 +221,35 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise
      */
     self.__loadHtmlFiles = function(modulePath, htmlFiles) {
-        // init
-        var promises = [];
-        var d = $q.defer();
+        const promises = [];
+        const d = $q.defer();
 
         // fill templates promises
-        for (var i=0; i < htmlFiles.length; i++) {
-            promises.push($http.get(htmlFiles[i]));
+        for (const htmlFile of htmlFiles) {
+            // load only missing templates
+            const templateName = htmlFile.replace(modulePath, '').split('?')[0];
+            if (!$templateCache.get(templateName)) {
+                promises.push(self.httpGetWithRetry(htmlFile));
+            }
         }
 
         // and execute them
         $q.all(promises)
             .then(function(templates) {
-                // check if templates available
                 if (!templates) {
-                    return $q.resolve();
+                    d.resolve();
+                    return;
                 }
 
                 // cache templates
-                for (var i=0; i < templates.length; i++) {
-                    var templateName = htmlFiles[i].replace(modulePath, '');
-                    $templateCache.put(templateName, templates[i].data);
+                for (const template of templates.values()) {
+                    const templateName = template.config?.url.replace(modulePath, '').split('?')[0];
+                    $templateCache.put(templateName, template.data);
                 }
+                d.resolve();
             }, function(err) {
                 console.error('Error occured loading html files:', err);
-            })
-            .finally(function() {
-                d.resolve();
+                d.reject(err);
             });
 
         return d.promise;
@@ -196,20 +269,14 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise
      */
     self.__loadModule = function(module) {
-        // init
-        var modulePath = self.modulesPath + module + '/';
-        var url = modulePath + 'desc.json';
-        var desc = null;
-        var d = $q.defer();
-        var files = null;
-
-        // do not load data of modules with pending status
-        if (self.modulesUpdates[module] && self.modulesUpdates[module].pending) {
-            return;
-        }
+        const modulePath = self.modulesPath + module + '/';
+        const url = cleepAssetUrl(modulePath + 'desc.json');
+        let desc = null;
+        const d = $q.defer();
+        let files = null;
 
         // load desc.json file from module folder
-        $http.get(url)
+        self.httpGetWithRetry(url)
             .then(function(resp) {
                 // save desc content
                 self.modules[module].desc = resp.data;
@@ -264,11 +331,11 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
             })
             .then(function() {
                 // force getting service from injector to make them executed as soon as possible
-                for (var i=0; i<files.js.length; i++) {
-                    if (files.js[i].indexOf('service') >= 0) {
-                        // guess service name from filename
-                        serviceName = files.js[i].replace(/^.*[\\\/]/, '');
-                        serviceName = serviceName.replace('.js', '');
+                for (const fileJs of files.js) {
+                    if (fileJs.indexOf('service') >= 0) {
+                        // guess service name from filename (strip cache-bust query)
+                        serviceName = fileJs.replace(/^.*[\\\/]/, '');
+                        serviceName = serviceName.split('?')[0].replace(/\.js$/, '');
                         serviceName = self.__camelize(serviceName);
 
                         // make sure
@@ -305,8 +372,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise<json|null>
      */
     self.getModuleDescription = function(module) {
-        // init
-        var deferred = $q.defer();
+        const deferred = $q.defer();
 
         if (self.__deferredModules === null) {
             // module config already loaded, resolve it if available
@@ -343,10 +409,10 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
         self.modules = modules;
 
         // load description for each local modules
-        var promises = [];
-        for (module in self.modules) {
-            if ((self.modules[module].installed && self.modules[module].started) || self.modules[module].library) {
-                promises.push(self.__loadModule(module));
+        const promises = [];
+        for (const module of Object.values(self.modules)) {
+            if (module.installed && module.started || module.library) {
+                promises.push(self.__loadModule(module.name));
             }
         }
 
@@ -373,7 +439,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise: promise is resolved when configuration is loaded
      */
     self.getModuleConfig = function(module) {
-        var deferred = $q.defer();
+        const deferred = $q.defer();
 
         if (self.__deferredModules === null) {
             // module config already loaded, resolve it if available
@@ -402,7 +468,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise
      */
     self.reloadModuleConfig = function(module) {
-        var deferred = $q.defer();
+        const deferred = $q.defer();
 
         if (self.modules[module]) {
             rpcService.sendCommand('get_module_config', module, null, 30)
@@ -430,66 +496,16 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
         return deferred.promise;
     };
 
-    /**
-     * Get list of installable modules
-     */
-    self.getInstallableModules = function() {
-        var deferred = $q.defer();
-
-        if (Object.keys(self.installableModules).length > 0) {
-            deferred.resolve(self.installableModules);
-        } else {
-            // installable modules not loaded, load it
-            rpcService.getModules(true)
-                .then(function(resp) {
-                    self.installableModules = resp.data || {};
-                    deferred.resolve(self.installableModules);
-                }, function() {
-                    deferred.reject();
-                });
-        }
-
-        return deferred.promise;
-    };
-
-    /**
-     * Refresh modules updates infos
-     * Use cleepService.modulesUpdates to follow changes
-     */
-    self.refreshModulesUpdates = function() {
-        return rpcService.sendCommand('get_modules_updates', 'update')
-            .then(function(resp) {
-                if(!resp.error) {
-                    // New object reference so Angular watchers detect the refresh
-                    self.modulesUpdates = Object.assign({}, resp.data || {});
-                }
-            });
-    };
-
-    /**
-     * Apply a module update progress event and refresh local map reference.
-     */
-    self.applyModulesUpdateEvent = function(params) {
-        if (!params || !params.module) {
-            return self.refreshModulesUpdates();
-        }
-        const moduleName = params.module;
-        const current = self.modulesUpdates[moduleName] || {};
-        self.modulesUpdates = Object.assign({}, self.modulesUpdates, {
-            [moduleName]: Object.assign({}, current, params),
-        });
-        return $q.resolve(self.modulesUpdates);
-    };
 
     /**
      * Set devices
      * Prepare dashboard widgets and init device using associated module
      */
     self._setDevices = function(devices) {
-        var newDevices = [];
-        for (var module in devices) {
+        self.devices.splice(0, self.devices.length);
+        for (module in devices) {
             // add specific ui stuff
-            for (var uuid in devices[module]) {
+            for (const uuid in devices[module]) {
                 // add module which handles this device
                 devices[module][uuid].module = module;
 
@@ -499,12 +515,10 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
             }
 
             // store device
-            for (var uuid in devices[module]) {
-                newDevices.push(devices[module][uuid]);
+            for (const uuid in devices[module]) {
+                self.devices.push(devices[module][uuid]);
             }
         }
-
-        self.devices = newDevices;
     };
 
     /**
@@ -512,7 +526,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * Call getDevices command again and set devices
      */
     self.reloadDevices = function() {
-        var deferred = $q.defer();
+        const deferred = $q.defer();
 
         rpcService.getDevices()
             .then(function(resp) {
@@ -529,7 +543,17 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * Return module devices
      */
     self.getModuleDevices = function(module) {
-        return self.devices.filter(device => device.module === module);
+        return self.devices.filter((device) => device.module === module);
+    };
+    self.getDevices = function(app) {
+        return self.devices.filter((device) => device.module === module);
+    };
+
+    /**
+     * Return device by uuid
+     */
+    self.getDevice = function(uuid) {
+        return self.devices.find((device) => device.uuid === uuid);
     };
 
     /**
@@ -577,7 +601,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise
      */
     self.getRenderers = function() {
-        var deferred = $q.defer();
+        const deferred = $q.defer();
 
         if (self.__deferredRenderers === null) {
             // renderers already loaded, return collection
@@ -612,7 +636,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise
      */
     self.getEvents = function() {
-        var deferred = $q.defer();
+        const deferred = $q.defer();
 
         if (self.__deferredEvents === null) {
             // events already loaded, return collection
@@ -647,7 +671,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return promise
      */
     self.getDrivers = function() {
-        var deferred = $q.defer();
+        const deferred = $q.defer();
 
         if (self.__deferredDrivers === null) {
             // drivers already loaded, return collection
@@ -669,7 +693,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * Call getDrivers command again and set drivers
      */
     self.reloadDrivers = function() {
-        var deferred = $q.defer();
+        const deferred = $q.defer();
 
         rpcService.getDrivers()
             .then(function(resp) {
@@ -688,7 +712,7 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
      * @return true if module is loaded, false otherwise
      */
     self.isAppInstalled = function(app) {
-        for (var name in self.modules) {
+        for (const name in self.modules) {
             if (name === app && self.modules[name].installed) {
                 return true;
             }
@@ -747,59 +771,6 @@ function($injector, $q, toast, rpcService, $http, $ocLazyLoad, $templateCache, $
         return rpcService.sendCommand('restart_cleep', 'system', {'delay': delay});
     };
 
-    /**
-     * Install module
-     * This function calls system module function to avoid adhesion of update service from angular app
-     */
-    self.installModule = function(module) {
-        return rpcService.sendCommand('install_module', 'update', {
-            'module_name': module
-        });
-    };
-
-    /**
-     * Uninstall module
-     * This function calls system module function to avoid adhesion of update service from angular app
-     */
-    self.uninstallModule = function(module) {
-        return rpcService.sendCommand('uninstall_module', 'update', {
-            'module_name': module
-        });
-    };
-
-    /**
-     * Force uninstall module
-     * This function calls system module function to avoid adhesion of update service from angular app
-     */
-    self.forceUninstallModule = function(module) {
-        return rpcService.sendCommand('uninstall_module', 'update', {
-            'module_name': module,
-            'force':true
-        });
-    };
-
-    /**
-     * Update module
-     * This function calls system module function to avoid adhesion of update service from angular app
-     */
-    self.updateModule = function(module) {
-        return rpcService.sendCommand('update_module', 'update', {
-            'module_name': module
-        });
-    };
-
-    /**
-     * Catch apps updated event
-     */
-    $rootScope.$on('core.apps.updated', function(event, uuid, params) {
-		// refresh list of installable apps
-        rpcService.getModules(true)
-            .then(function(resp) {
-                self.__syncObject(self.installableModules, resp.data);
-            }, function() {
-                deferred.reject();
-            });
-    });
 
     self.__storeWidgetConfig = function(deviceType, config) {
         if (self.widgetConfigs[deviceType]) {

@@ -7,8 +7,9 @@ try:
     from cleep.libs.internals.console import AdvancedConsole
 except:  # pragma no cover
     from console import AdvancedConsole
-import time
+
 import os
+import time
 
 
 class Iw(AdvancedConsole):
@@ -45,10 +46,7 @@ class Iw(AdvancedConsole):
         Refresh all data
         """
         # check if refresh is needed
-        if (
-            self.timestamp is not None
-            and time.time() - self.timestamp <= self.CACHE_DURATION
-        ):  # pragma no cover
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:  # pragma no cover
             self.logger.trace("Use cached data")
             return
 
@@ -71,10 +69,6 @@ class Iw(AdvancedConsole):
             elif group.startswith("Interface"):
                 current_entry = {"interface": groups[0], "network": None}
                 entries[groups[0]] = current_entry
-
-            elif group.startswith("ssid") and current_entry is not None:
-                # pylint: disable=E1137
-                current_entry["network"] = groups[0]
 
         # save adapters
         self.adapters = entries

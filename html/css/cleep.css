@@ -235,14 +235,117 @@ a.md-button.cl-button-sm {
     height: 500px !important;
 }
 
+/********* CleepDesktop embed **********/
+/* Host app already shows device chrome. Use a flex column so ng-view + fab
+   do not stack past 100% (that produced a useless vertical scrollbar). */
+html.cleep-desktop-embed,
+html.cleep-desktop-embed body {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    margin: 0;
+}
+
+html.cleep-desktop-embed .toolbar-shell {
+    display: none !important;
+}
+
+html.cleep-desktop-embed body > md-content {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+html.cleep-desktop-embed body > md-content > div[ng-controller] {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+html.cleep-desktop-embed [ng-view] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+html.cleep-desktop-embed cl-app-fab {
+    position: fixed;
+    width: 0;
+    height: 0;
+    overflow: visible;
+    pointer-events: none;
+}
+
+html.cleep-desktop-embed cl-app-fab .md-button,
+html.cleep-desktop-embed cl-app-fab md-fab-speed-dial {
+    pointer-events: auto;
+}
+
 /********* toolbar **********/
+/* Shell keeps title + loading bar at 64px (bar overlays bottom, no layout shift) */
+.toolbar-shell {
+    position: relative;
+    height: 64px;
+    flex: none;
+}
+
 .toolbar-content {
     height: 64px;
     overflow-y: hidden;
 }
 
+.toolbar-shell > cl-loading-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 5px;
+    z-index: 2;
+    display: block;
+    line-height: 0;
+    pointer-events: none;
+}
+
+.toolbar-shell > cl-loading-bar > div,
+.toolbar-shell > cl-loading-bar md-progress-linear {
+    margin: 0 !important;
+    height: 5px;
+}
+
 .toolbar-spacer {
     width: 15px;
+}
+
+/********* action footer (reboot/restart, …) **********/
+/* Host reserves layout space; bar is fixed so it stays visible while scrolling. */
+.action-footer-host {
+    flex: none;
+    height: 0;
+}
+
+.action-footer-host--visible {
+    height: 56px;
+}
+
+.action-footer-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 38;
+    height: 56px;
+    gap: 8px;
+    padding: 0 12px;
+    box-shadow: 0 -2px 10px rgb(0 0 0 / 18%);
+}
+
+.dashboard-nav-actions {
+    gap: 4px;
 }
 
 .toolbar-white-icon {
@@ -301,6 +404,211 @@ a.md-button.cl-button-sm {
 .config-input-container-no-margin {
     margin: 0px 0px !important;
 }
+
+/* Keep md-select menus inside the viewport (Material anchors on the trigger) */
+.md-select-menu-container.config-select-menu {
+    max-width: calc(100vw - 16px);
+}
+
+/*
+ * Design-system row rhythm for config-* components.
+ * Matches Angular Material `.layout-padding > *` (8px) so pages do not depend
+ * on wrapping every block in layout-padding (e.g. content inside config-tabs).
+ */
+.config-item {
+    padding: 8px;
+    box-sizing: border-box;
+}
+
+/*
+ * Right-side plain value rail (config-comment, config-basic noForm).
+ * Matches the optical edge of md-button rows (config-button / config-buttons).
+ */
+.config-item-value {
+    padding-right: 15px;
+    flex: none;
+}
+
+.config-picker-controls {
+    max-width: 100%;
+    gap: 4px;
+}
+
+.config-picker-value {
+    margin-right: 4px;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    opacity: 0.87;
+}
+
+.config-picker-value-empty {
+    opacity: 0.54;
+    font-style: italic;
+}
+
+.config-color-controls {
+    gap: 8px;
+    padding-right: 4px;
+}
+
+.config-color-hex {
+    font-family: monospace;
+    font-size: 13px;
+    opacity: 0.87;
+    text-transform: lowercase;
+}
+
+.config-item input[type="color"].config-color-input {
+    width: 40px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid rgba(0, 0, 0, 0.24);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.config-item input[type="color"].config-color-input:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+
+/* Avoid double spacing when pages still wrap hosts with layout-padding */
+.layout-padding > config-text,
+.layout-padding > config-number,
+.layout-padding > config-button,
+.layout-padding > config-buttons,
+.layout-padding > config-switch,
+.layout-padding > config-checkbox,
+.layout-padding > config-select,
+.layout-padding > config-comment,
+.layout-padding > config-picker,
+.layout-padding > config-note,
+.layout-padding > config-list,
+.layout-padding > config-section,
+.layout-padding > config-collapse,
+.layout-padding > config-slider,
+.layout-padding > config-color,
+.layout-padding > config-date,
+.layout-padding > config-time,
+.layout-padding > config-progress,
+.layout-padding > config-chips,
+.layout-padding > config-file,
+.layout-padding > config-table,
+.layout-padding > config-html-viewer,
+.layout-padding > config-text-viewer,
+.layout-padding > config-console {
+    padding: 0;
+}
+
+/*
+ * Viewers fill their host via layout-fill. Give the host a box (height set by
+ * the page) and clip overflow so only the inner scroll area scrolls.
+ */
+config-text-viewer,
+config-html-viewer,
+config-console {
+    display: block;
+    position: relative;
+    overflow: hidden;
+}
+
+config-base-viewer {
+    display: block;
+    height: 100%;
+}
+
+config-base-viewer > div[layout="column"] {
+    overflow: hidden;
+}
+
+/* Flex item must shrink so overflow stays inside md-content, not the page. */
+config-base-viewer md-content {
+    min-height: 0;
+}
+
+/* Plain-text consoles: wrap long lines so the page layout cannot blow out. */
+.config-text-viewer-pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.config-text-viewer-html {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Terminal-style console (config-console) */
+config-console > .config-console {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+}
+
+config-console .config-console-content {
+    min-height: 0;
+    overflow: auto;
+    background-color: #2b2b2b;
+    -webkit-overflow-scrolling: touch;
+}
+
+config-console .config-console-pre {
+    display: block;
+    margin: 0;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #d4d4d4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    background: transparent;
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+}
+
+config-console .config-console-context {
+    position: fixed;
+    z-index: 100;
+    min-width: 160px;
+    padding: 4px 0;
+    background: #fff;
+    border: 1px solid #cfd8dc;
+    border-radius: 8px;
+    box-shadow:
+        0 2px 4px rgb(0 0 0 / 8%),
+        0 8px 24px rgb(55 71 79 / 18%);
+}
+
+config-console .config-console-context-item {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 8px 14px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font-size: 13px;
+    color: rgb(0 0 0 / 87%);
+    cursor: pointer;
+}
+
+config-console .config-console-context-item:hover:not(:disabled) {
+    background: #eceff1;
+}
+
+config-console .config-console-context-item:disabled {
+    color: rgb(0 0 0 / 38%);
+    cursor: default;
+}
+
 /**
 .config-item:hover {
     background-color: rgba(0,0,0,0.1);
@@ -364,7 +672,7 @@ a.md-button.cl-button-sm {
 .config-item-section {
     border-bottom: 1px solid rgb(196, 200, 203);
     padding-bottom: 10px;
-    margin: 15px 0px 0px 15px;
+    margin: 15px 0px 10px 15px;
 }
 
 .config-item-section div md-icon {
@@ -377,6 +685,217 @@ a.md-button.cl-button-sm {
     font-weight: 500;
 }
 
+.config-item-section .config-section-action {
+    margin: 0 0 0 8px;
+    flex: none;
+}
+
+/* Right-side control in config-progress (next to optional cancel). */
+.config-progress-bar {
+    min-width: 260px;
+    width: 300px;
+    margin-right: 8px;
+}
+
+.config-progress-percent {
+    min-width: 3.25em;
+    margin-right: 8px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: rgba(0, 0, 0, 0.54);
+}
+
 .config-list-item {
     padding: 10px 0px;
 }
+
+/********** config-collapse ***********/
+.config-collapse {
+    margin: 8px 0 16px;
+    border: 1px solid rgb(196, 200, 203);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.config-collapse-header {
+    cursor: pointer;
+    padding: 4px 12px;
+    margin: 0 !important;
+    user-select: none;
+}
+
+.config-collapse .config-item {
+    margin-bottom: 0;
+}
+
+.config-collapse-header:hover {
+    background-color: rgba(0, 0, 0, 0.04);
+}
+
+.config-collapse-disabled .config-collapse-header {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.config-collapse-disabled .config-collapse-header:hover {
+    background-color: transparent;
+}
+
+.config-collapse-chevron {
+    margin-left: 8px;
+    opacity: 0.65;
+}
+
+.config-collapse-body {
+    padding: 4px 12px 12px;
+    border-top: 1px solid rgb(226, 227, 229);
+}
+
+/********** config-tabs ***********/
+.config-tabs {
+    display: block;
+    margin: 8px 0 16px;
+}
+
+/* Icon + label sit on one flex line so MDI glyphs stay centered with the text */
+.config-tabs md-pagination-wrapper md-tab-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.config-tabs md-tab-item cl-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 6px;
+    flex: none;
+    line-height: 1;
+}
+
+.config-tabs md-tab-item md-icon {
+    margin: 0;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.config-tabs md-tab-content {
+    padding-top: 8px;
+}
+
+/*
+ * Angular Material sets transform:translate(0,0) on md-tab-content. Even identity
+ * transforms make Chromium offset mouse text selection. Drop it on the active panel
+ * (inactive panels keep translateX ±100% + visibility:hidden).
+ */
+.config-tabs md-tab-content.md-active {
+    transform: none !important;
+}
+
+/*
+ * Stretch tabs to the host (dialogs / full-height layouts; needs a sized parent).
+ * Keep Material's absolute content wrapper (top: 48px under the tab bar). Do not
+ * switch it to position:relative — that turns top:48px into a blank gap and
+ * collapses height because md-tab-content is absolutely positioned.
+ */
+.config-tabs.config-tabs-fill {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+    position: relative;
+}
+
+.config-tabs-fill > md-tabs {
+    display: block;
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+}
+
+.config-tabs-fill > md-tabs > md-tabs-wrapper {
+    position: relative;
+    z-index: 1;
+}
+
+.config-tabs-fill > md-tabs > md-tabs-content-wrapper {
+    position: absolute !important;
+    top: 48px !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: auto !important;
+    overflow: hidden;
+}
+
+.config-tabs-fill md-tab-content {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: auto !important;
+    overflow: auto;
+    padding: 8px 16px 16px;
+    box-sizing: border-box;
+}
+
+/********** config-table ***********/
+.config-table-item {
+    align-items: flex-start;
+}
+
+.config-table-item > config-item-desc {
+    min-width: 160px;
+    max-width: 280px;
+    margin-right: 12px;
+}
+
+.config-table {
+    display: block;
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.config-table-bordered {
+    border: 1px solid rgb(196, 200, 203);
+    border-radius: 8px;
+}
+
+.config-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.config-table th,
+.config-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid rgb(226, 227, 229);
+    vertical-align: top;
+    word-break: break-word;
+}
+
+.config-table thead th {
+    color: rgba(0, 0, 0, 0.54);
+    font-weight: 500;
+    border-bottom: 1px solid rgb(196, 200, 203);
+}
+
+.config-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.config-table tbody tr:hover {
+    background-color: rgba(0, 0, 0, 0.04);
+}
+

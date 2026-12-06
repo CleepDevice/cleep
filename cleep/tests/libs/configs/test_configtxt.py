@@ -1,38 +1,37 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-import sys
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace('tests/', ''))
-from configtxt import ConfigTxt
-from cleep.libs.internals.cleepfilesystem import CleepFilesystem
-from cleep.exception import MissingParameter, InvalidParameter, CommandError
-from cleep.libs.tests.lib import TestLib, TRACE
-import unittest
-import logging
-from pprint import pformat
 import io
+import logging
+import os
+import unittest
+from pprint import pformat
+
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
+from cleep.libs.configs.configtxt import ConfigTxt
+from cleep.libs.internals.cleepfilesystem import CleepFilesystem
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TRACE, TestLib
 
 LOG_LEVEL = get_log_level()
 
 
 class ConfigtxtTests(unittest.TestCase):
 
-    FILE_NAME = 'config.txt'
+    FILE_NAME = "config.txt"
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(level=LOG_LEVEL, format=u'%(asctime)s %(name)s %(levelname)s : %(message)s')
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
 
         self.fs = CleepFilesystem()
         self.fs.enable_write()
         self.path = os.path.join(os.getcwd(), self.FILE_NAME)
         logging.debug('Using conf file "%s"' % self.path)
 
-        #fake config file
-        with io.open(self.FILE_NAME, 'w') as fd:
-            fd.write(u"""# For more options and information see 
+        # fake config file
+        with io.open(self.FILE_NAME, "w") as fd:
+            fd.write("""# For more options and information see 
 # http://rpf.io/configtxtreadme
 # Some settings may impact device functionality. See link above for details
 
@@ -91,9 +90,9 @@ dtparam=audio=on
 
 # Enable 1wire
 #dtoverlay=w1-gpio""")
-        
+
         c = ConfigTxt
-        c.CONF = 'config.txt'
+        c.CONF = "config.txt"
         self.c = c(self.fs, backup=False)
 
     def tearDown(self):
@@ -101,33 +100,33 @@ dtparam=audio=on
             os.remove(self.FILE_NAME)
 
     def __find_key(self, key, results):
-        for k,v in results:
-            if key==k:
+        for k, v in results:
+            if key == k:
                 return True
         return False
 
     def test_remove_dtoverlays(self):
-        results = self.c.find(u'(#?)%s=(.*?)(\s|\Z)' % self.c.KEY_DTOVERLAY) #, re.UNICODE | re.MULTILINE | re.DOTALL)
+        results = self.c.find(r"(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)  # , re.UNICODE | re.MULTILINE | re.DOTALL)
         logging.debug(results)
-        self.assertTrue(self.__find_key(u'#dtoverlay=lirc-rpi', results))
-        self.assertTrue(self.__find_key(u'#dtoverlay=w1-gpio', results))
-        self.assertTrue(self.c.remove_lines([u'#dtoverlay=w1-gpio']))
-        self.assertTrue(self.c.remove_lines([u'#dtoverlay=lirc-rpi']))
+        self.assertTrue(self.__find_key("#dtoverlay=lirc-rpi", results))
+        self.assertTrue(self.__find_key("#dtoverlay=w1-gpio", results))
+        self.assertTrue(self.c.remove_lines(["#dtoverlay=w1-gpio"]))
+        self.assertTrue(self.c.remove_lines(["#dtoverlay=lirc-rpi"]))
 
-        results = self.c.find(u'(#?)%s=(.*?)(\s|\Z)' % self.c.KEY_DTOVERLAY)
-        self.assertFalse(self.__find_key(u'#dtoverlay=lirc-rpi', results))
-        self.assertFalse(self.__find_key(u'#dtoverlay=w1-gpio', results))
+        results = self.c.find(r"(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
+        self.assertFalse(self.__find_key("#dtoverlay=lirc-rpi", results))
+        self.assertFalse(self.__find_key("#dtoverlay=w1-gpio", results))
 
     def test_add_dtoverlays(self):
-        self.assertTrue(self.c.remove_lines([u'#dtoverlay=w1-gpio', u'#dtoverlay=lirc-rpi']))
-        results = self.c.find(u'(#?)%s=(.*?)(\s|\Z)' % self.c.KEY_DTOVERLAY)
-        self.assertFalse(self.__find_key(u'#dtoverlay=lirc-rpi', results))
-        self.assertFalse(self.__find_key(u'#dtoverlay=w1-gpio', results))
+        self.assertTrue(self.c.remove_lines(["#dtoverlay=w1-gpio", "#dtoverlay=lirc-rpi"]))
+        results = self.c.find(r"(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
+        self.assertFalse(self.__find_key("#dtoverlay=lirc-rpi", results))
+        self.assertFalse(self.__find_key("#dtoverlay=w1-gpio", results))
 
-        self.assertTrue(self.c.add_lines([u'dtoverlay=w1-gpio', u'dtoverlay=lirc-rpi']))
-        results = self.c.find(u'(#?)%s=(.*?)(\s|\Z)' % self.c.KEY_DTOVERLAY)
-        self.assertFalse(self.__find_key(u'#dtoverlay=lirc-rpi', results))
-        self.assertFalse(self.__find_key(u'#dtoverlay=w1-gpio', results))
+        self.assertTrue(self.c.add_lines(["dtoverlay=w1-gpio", "dtoverlay=lirc-rpi"]))
+        results = self.c.find(r"(#?)%s=(.*?)(\s|\Z)" % self.c.KEY_DTOVERLAY)
+        self.assertFalse(self.__find_key("#dtoverlay=lirc-rpi", results))
+        self.assertFalse(self.__find_key("#dtoverlay=w1-gpio", results))
 
     def test_enable_disable_onewire(self):
         self.assertFalse(self.c.is_onewire_enabled())
@@ -144,6 +143,13 @@ dtparam=audio=on
         self.assertTrue(self.c.disable_lirc())
         self.assertTrue(self.c.disable_lirc())
         self.assertFalse(self.c.is_lirc_enabled())
+
+    def test_dtparam_without_value(self):
+        self.assertFalse(self.c._ConfigTxt__is_dtparam_enabled("custom", None))
+        self.assertTrue(self.c._ConfigTxt__enable_dtparam("custom", None))
+        self.assertTrue(self.c._ConfigTxt__is_dtparam_enabled("custom", None))
+        self.assertTrue(self.c._ConfigTxt__enable_dtparam("custom", None, True))
+        self.assertFalse(self.c._ConfigTxt__is_dtparam_enabled("custom", None))
 
     def test_spi(self):
         self.assertFalse(self.c.is_spi_enabled())
@@ -178,9 +184,9 @@ dtparam=audio=on
         self.assertFalse(self.c.is_i2s_mmap_enabled())
 
     def test_add_line_beginning(self):
-        self.assertTrue(self.c.add_lines([u'#test'], False))
+        self.assertTrue(self.c.add_lines(["#test"], False))
         content = self.c.get_content()
-        self.assertTrue(content[0] == u'#test\n')
+        self.assertTrue(content[0] == "#test\n")
 
     def test_is_audio_enabled(self):
         self.assertTrue(self.c.is_audio_enabled())
@@ -190,10 +196,9 @@ dtparam=audio=on
         self.assertTrue(self.c.disable_audio())
 
 
-
 class ConfigtxtTestsIncompleteConf(unittest.TestCase):
 
-    FILE_NAME = 'config.txt'
+    FILE_NAME = "config.txt"
 
     def setUp(self):
         TestLib()
@@ -202,9 +207,9 @@ class ConfigtxtTestsIncompleteConf(unittest.TestCase):
         self.path = os.path.join(os.getcwd(), self.FILE_NAME)
         logging.debug('Using conf file "%s"' % self.path)
 
-        #fake config file
-        with io.open(self.FILE_NAME, 'w') as fd:
-            fd.write(u"""# For more options and information see 
+        # fake config file
+        with io.open(self.FILE_NAME, "w") as fd:
+            fd.write("""# For more options and information see 
 # http://rpf.io/configtxtreadme
 # Some settings may impact device functionality. See link above for details
 
@@ -260,9 +265,9 @@ class ConfigtxtTestsIncompleteConf(unittest.TestCase):
 # Enable audio (loads snd_bcm2835)
 dtparam=audio=on
 """)
-        
+
         c = ConfigTxt
-        c.CONF = 'config.txt'
+        c.CONF = "config.txt"
         self.c = c(self.fs, backup=False)
 
     def tearDown(self):
@@ -285,8 +290,3 @@ dtparam=audio=on
         self.assertTrue(self.c.is_onewire_enabled())
         self.assertTrue(self.c.disable_onewire())
         self.assertFalse(self.c.is_onewire_enabled())
-
-if __name__ == '__main__':
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_configtxt.py; coverage report -m -i
-    unittest.main()
-

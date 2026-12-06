@@ -1,12 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import importlib
 import logging
 import os
-import importlib
-from cleep.exception import MissingParameter, InvalidParameter
+
 from cleep.common import CORE_MODULES
-from cleep.libs.internals.tools import full_split_path
+from cleep.exception import InvalidParameter, MissingParameter
 
 __all__ = ["ProfileFormattersBroker"]
 
@@ -17,7 +17,8 @@ class ProfileFormattersBroker:
     It also ensures formatters use exiting events
     """
 
-    PYTHON_CLEEP_IMPORT_PATH = "cleep.modules."
+    # final dot mandatory to allow unit tests
+    PYTHON_CLEEP_MODULES_IMPORT_PATH = "cleep.modules."
     MODULES_DIR = "../../modules"
 
     def __init__(self, debug_enabled):
@@ -32,6 +33,9 @@ class ProfileFormattersBroker:
         if debug_enabled:
             self.logger.setLevel(logging.DEBUG)
         self.events_broker = None
+        self.crash_report = None
+        self.__allowed_modules = None
+        self.__loaded_modules = set()
         # list of renderer module names with format::
         #
         #   [
@@ -100,13 +104,16 @@ class ProfileFormattersBroker:
         Configure broker
 
         Args:
-            bootstrap (dict): bootstrap objects
+            bootstrap (dict): bootstrap objects. Optional key ``installed_modules``
+                limits the initial modules-dir scan.
         """
         # set members
         self.events_broker = bootstrap["events_broker"]
 
         # configure crash report
         self.crash_report = bootstrap["crash_report"]
+        installed = bootstrap.get("installed_modules")
+        self.__allowed_modules = set(installed) if installed is not None else None
 
         # load formatters
         self.__load_formatters()
@@ -119,9 +126,7 @@ class ProfileFormattersBroker:
             filename (string): filename (without extension)
             module (module): python module
         """
-        return next(
-            (item for item in dir(module) if item.lower() == filename.lower()), None
-        )
+        return next((item for item in dir(module) if item.lower() == filename.lower()), None)
 
     def __load_formatters(self):
         """
@@ -130,67 +135,48 @@ class ProfileFormattersBroker:
         Raises:
             Exception if internal error occured
         """
-        path = os.path.join(os.path.dirname(__file__), self.MODULES_DIR)
-        if not os.path.exists(path):
-            self.crash_report.report_exception(
-                {"message": "Invalid module path", "path": path}
-            )
+        self.logger.debug("Loading modules formatters")
+        modules_path = os.path.join(os.path.dirname(__file__), self.MODULES_DIR)
+        if not os.path.exists(modules_path):
+            self.crash_report.report_exception({"message": "Invalid module path", "path": modules_path})
             raise Exception("Invalid modules path")
 
-        self.logger.debug("Loading formatters:")
+        if self.__allowed_modules is not None:
+            module_names = sorted(self.__allowed_modules)
+        else:
+            module_names = sorted(
+                name
+                for name in os.listdir(modules_path)
+                if not name.startswith("__") and os.path.isdir(os.path.join(modules_path, name))
+            )
+
+        for module_name in module_names:
+            self.load_module_formatters(module_name)
+
+        self.__dump_existing_formatters()
+
+    def load_module_formatters(self, module_name):
+        """
+        Load formatters from a single application directory (idempotent).
+
+        Args:
+            module_name (str): application name
+        """
+        if module_name in self.__loaded_modules:
+            return
+
+        path = os.path.join(os.path.dirname(__file__), self.MODULES_DIR, module_name)
+        if not os.path.isdir(path):
+            self.__loaded_modules.add(module_name)
+            return
+
+        self.logger.trace(" Searching formatters from %s", os.path.normpath(path))
         for root, _, filenames in sorted(os.walk(path)):
             for filename in filenames:
                 try:
-                    fullpath = os.path.join(root, filename)
-                    (formatter, ext) = os.path.splitext(filename)
-                    parts = full_split_path(fullpath)
-                    module_name = parts[-2]
+                    formatter, ext = os.path.splitext(filename)
                     if ext == ".py" and formatter.lower().endswith("formatter"):
-                        self.logger.debug(' Found "%s.%s"', module_name, formatter)
-                        mod_ = importlib.import_module(
-                            f"{self.PYTHON_CLEEP_IMPORT_PATH}{module_name}.{formatter}"
-                        )
-                        formatter_class_name = self.__get_formatter_class_name(
-                            formatter, mod_
-                        )
-                        if formatter_class_name:
-                            formatter_class_ = getattr(mod_, formatter_class_name)
-                            formatter_instance_ = formatter_class_(
-                                {"events_broker": self.events_broker}
-                            )
-
-                            # save reference on module where formatter was found
-                            if (
-                                formatter_instance_.event_name
-                                not in self.__existing_formatters
-                            ):
-                                self.__existing_formatters[
-                                    formatter_instance_.event_name
-                                ] = {}
-                            if (
-                                formatter_instance_.profile_name
-                                not in self.__existing_formatters[
-                                    formatter_instance_.event_name
-                                ]
-                            ):
-                                self.__existing_formatters[
-                                    formatter_instance_.event_name
-                                ][formatter_instance_.profile_name] = {}
-                            self.__existing_formatters[formatter_instance_.event_name][
-                                formatter_instance_.profile_name
-                            ][module_name] = formatter_instance_
-                            self.logger.debug(
-                                ' Set formatter "%s" from module "%s" for event "%s" and profile "%s"',
-                                formatter_class_name,
-                                module_name,
-                                formatter_instance_.event_name,
-                                formatter_instance_.profile_name,
-                            )
-                        else:
-                            self.logger.error(
-                                'Formatter class name must have the same name than filename in "%s"',
-                                formatter,
-                            )
+                        self.__load_formatter(module_name, formatter)
 
                 except AttributeError:  # pragma: no cover
                     self.logger.exception(
@@ -204,7 +190,45 @@ class ProfileFormattersBroker:
                         formatter,
                     )
 
-        self.__dump_existing_formatters()
+        self.__loaded_modules.add(module_name)
+
+    def __load_formatter(self, module_name, formatter):
+        """
+        Load specified file as formatter
+
+        Args:
+            module_name (str): module name that holds the formatter
+            formatter (str): formatter name
+        """
+        self.logger.debug(' Found "%s.%s"', module_name, formatter)
+        import_path = f"{self.PYTHON_CLEEP_MODULES_IMPORT_PATH}{module_name}.{formatter}"
+        self.logger.trace(" Import path %s", import_path)
+        mod_ = importlib.import_module(import_path)
+        formatter_class_name = self.__get_formatter_class_name(formatter, mod_)
+        if formatter_class_name:
+            formatter_class_ = getattr(mod_, formatter_class_name)
+            formatter_instance_ = formatter_class_({"events_broker": self.events_broker})
+
+            # save reference on module where formatter was found
+            if formatter_instance_.event_name not in self.__existing_formatters:
+                self.__existing_formatters[formatter_instance_.event_name] = {}
+            if formatter_instance_.profile_name not in self.__existing_formatters[formatter_instance_.event_name]:
+                self.__existing_formatters[formatter_instance_.event_name][formatter_instance_.profile_name] = {}
+            self.__existing_formatters[formatter_instance_.event_name][formatter_instance_.profile_name][
+                module_name
+            ] = formatter_instance_
+            self.logger.debug(
+                ' Set formatter "%s" from module "%s" for event "%s" and profile "%s"',
+                formatter_class_name,
+                module_name,
+                formatter_instance_.event_name,
+                formatter_instance_.profile_name,
+            )
+        else:
+            self.logger.error(
+                'Formatter class name must have the same name than filename in "%s"',
+                formatter,
+            )
 
     def __dump_existing_formatters(self):  # pragma: no cover
         """
@@ -220,9 +244,7 @@ class ProfileFormattersBroker:
                         self.logger.trace(
                             "\t\t\t%s: %s",
                             renderer,
-                            self.__existing_formatters[event][profile][
-                                renderer
-                            ].__class__.__name__,
+                            self.__existing_formatters[event][profile][renderer].__class__.__name__,
                         )
                     self.logger.trace("\t\t}")
                 self.logger.trace("\t}")
@@ -244,9 +266,7 @@ class ProfileFormattersBroker:
         if not isinstance(module_profiles, list):
             raise InvalidParameter('Parameter "module_profiles" must be a list')
         if len(module_profiles) == 0:
-            raise InvalidParameter(
-                'Parameter "module_profiles" must contains at least one profile'
-            )
+            raise InvalidParameter('Parameter "module_profiles" must contains at least one profile')
         self.logger.debug(
             'Register new renderer "%s" with profiles: %s',
             module_name,
@@ -257,24 +277,17 @@ class ProfileFormattersBroker:
         self.__renderers.append(module_name)
 
         # update renderers profiles names list (not instance!)
-        self.__renderers_profiles[module_name] = [
-            profile.__name__ for profile in module_profiles
-        ]
+        self.__renderers_profiles[module_name] = [profile.__name__ for profile in module_profiles]
 
         # update renderer profiles list
         for profile in module_profiles:
             for event_name, handled_profiles in self.__existing_formatters.items():
-                if (
-                    profile.__name__ not in handled_profiles
-                    or len(handled_profiles) == 0
-                ):
+                if profile.__name__ not in handled_profiles or len(handled_profiles) == 0:
                     # not useful formatter for this profile
                     continue
 
                 # search best formatter
-                best_formatter = self.__get_best_formatter(
-                    module_name, handled_profiles[profile.__name__]
-                )
+                best_formatter = self.__get_best_formatter(module_name, handled_profiles[profile.__name__])
                 self.logger.trace(
                     'Best formatter for event "%s" for app "%s": %s',
                     event_name,
@@ -323,9 +336,7 @@ class ProfileFormattersBroker:
                 )
             elif app_name == module_name:
                 # force using formatter provided by application
-                self.logger.trace(
-                    'Found better formatter from app "%s" itself', module_name
-                )
+                self.logger.trace('Found better formatter from app "%s" itself', module_name)
                 best.update(
                     {
                         "formatter": formatter,
@@ -333,11 +344,7 @@ class ProfileFormattersBroker:
                         "fromapp": app_name == module_name,
                     }
                 )
-            elif (
-                not best["fromapp"]
-                and not best["fromcore"]
-                and app_name in CORE_MODULES
-            ):
+            elif not best["fromapp"] and not best["fromcore"] and app_name in CORE_MODULES:
                 # force using formatter provided by core modules
                 self.logger.trace('Found better formatter from core app "%s"', app_name)
                 best.update(

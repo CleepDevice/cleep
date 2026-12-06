@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.common import MessageRequest, MessageResponse
 import logging
 import uuid
 from threading import Event
+
+from cleep.common import MessageRequest, MessageResponse
 
 
 class ExternalBus:
@@ -81,9 +82,7 @@ class ExternalBus:
         Warning:
             Must be implemented
         """
-        raise NotImplementedError(
-            'run function must be implemented in "%s"' % self.__class__.__name__
-        )
+        raise NotImplementedError('run function must be implemented in "%s"' % self.__class__.__name__)
 
     def run_once(self):
         """
@@ -92,9 +91,7 @@ class ExternalBus:
         Warning:
             Must be implemented
         """
-        raise NotImplementedError(
-            'run_once function must be implemented in "%s"' % self.__class__.__name__
-        )
+        raise NotImplementedError('run_once function must be implemented in "%s"' % self.__class__.__name__)
 
     def __ack_command_with_response(self, message):
         """
@@ -105,10 +102,7 @@ class ExternalBus:
         """
         self.logger.debug("Send internal command response: %s" % str(message))
         if not message.command_uuid in self.__manual_responses:
-            self.logger.warning(
-                'Command with uuid "%s" not referenced for sending response'
-                % message.command_uuid
-            )
+            self.logger.warning('Command with uuid "%s" not referenced for sending response' % message.command_uuid)
             return
 
         # prepare response from request
@@ -147,16 +141,10 @@ class ExternalBus:
         if response and message.is_command():
             # it's a command, response awaited
             if not message.command_uuid:
-                self.logger.warning(
-                    "Unable to send command response because command uuid is missing in %s"
-                    % message
-                )
+                self.logger.warning("Unable to send command response because command uuid is missing in %s" % message)
                 return
             if not isinstance(response, MessageResponse):
-                raise Exception(
-                    'Command response must be a MessageResponse instance not "%s"'
-                    % type(response).__name__
-                )
+                raise Exception('Command response must be a MessageResponse instance not "%s"' % type(response).__name__)
             self._send_command_response_to_peer(message, response)
 
     def _send_command_response_to_peer(self, request, response):
@@ -217,10 +205,7 @@ class ExternalBus:
         Warning:
             Must be implemented
         """
-        raise NotImplementedError(
-            'broadcast_message function is not implemented "%s"'
-            % self.__class__.__name__
-        )
+        raise NotImplementedError('broadcast_message function is not implemented "%s"' % self.__class__.__name__)
 
     def _send_message(self, message):
         """
@@ -232,6 +217,4 @@ class ExternalBus:
         Warning:
             Must be implemented
         """
-        raise NotImplementedError(
-            'send_message function is not implemented "%s"' % self.__class__.__name__
-        )
+        raise NotImplementedError('send_message function is not implemented "%s"' % self.__class__.__name__)

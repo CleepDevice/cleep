@@ -1,16 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.tests.lib import TestLib
-import os
-import sys
-
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace("tests/", ""))
-import crashreport
-import unittest
 import logging
-from unittest.mock import Mock
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+import cleep.libs.internals.crashreport as crashreport
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -45,9 +43,7 @@ class CrashReportTests(unittest.TestCase):
         self.sentry_configure_scope = Mock()
         self.sentry_configure_scope.return_value.__enter__ = Mock()
         self.configure_scope = MockedScope()
-        self.sentry_configure_scope.return_value.__enter__.return_value = (
-            self.configure_scope
-        )
+        self.sentry_configure_scope.return_value.__enter__.return_value = self.configure_scope
         self.sentry_configure_scope.return_value.__exit__ = Mock()
         # self.sentry_configure_scope.set_tag = Mock()
         crashreport.configure_scope = self.sentry_configure_scope
@@ -68,9 +64,7 @@ class CrashReportTests(unittest.TestCase):
         self.sentry_capture_exception = Mock()
         crashreport.SentryCaptureException = self.sentry_capture_exception
 
-        self.c = crashreport.CrashReport(
-            "mytoken", "myproduct", "myversion", {"mylib": "mylibversion"}
-        )
+        self.c = crashreport.CrashReport("mytoken", "myproduct", "myversion", {"mylib": "mylibversion"})
 
     def tearDown(self):
         pass
@@ -82,17 +76,32 @@ class CrashReportTests(unittest.TestCase):
         self.assertTrue(self.sentry_init_mock.called)
         # crash report must set some custom tags at startup
         self.assertTrue(self.sentry_configure_scope.return_value.__enter__.called)
+        # Base tags: platform, product, product_version + each libs_version entry.
+        # Raspberry Pi tags are only added on ARM boards.
         self.assertGreaterEqual(
             self.sentry_configure_scope.return_value.__enter__.return_value.set_tag_calls,
-            7,
+            4,
         )
+
+    @patch("cleep.libs.internals.crashreport.Tools.raspberry_pi_infos")
+    def test_init_sets_raspberry_pi_tags(self, mock_rpi_infos):
+        mock_rpi_infos.return_value = {
+            "model": "Pi 4",
+            "revision": "a03111",
+            "pcbrevision": "1.1",
+            "memory": "2Gb",
+        }
+        scope = MockedScope()
+        self.sentry_configure_scope.return_value.__enter__.return_value = scope
+
+        crashreport.CrashReport("mytoken", "myproduct", "myversion", {"mylib": "mylibversion"})
+
+        self.assertGreaterEqual(scope.set_tag_calls, 7)
 
     def test_check_disabled_at_startup(self):
         c = crashreport.CrashReport(None, "myproduct", "myversion")
         self.assertFalse(c.is_enabled())
-        c = crashreport.CrashReport(
-            "mytoken", "myproduct", "myversion", disabled_by_core=True
-        )
+        c = crashreport.CrashReport("mytoken", "myproduct", "myversion", disabled_by_core=True)
         self.assertFalse(c.is_enabled())
 
     def test_debug_mode(self):
@@ -155,8 +164,3 @@ class CrashReportTests(unittest.TestCase):
         logging.debug("Tags: %s" % self.configure_scope.tags)
         self.assertTrue("Mymodule" in self.configure_scope.tags)
         self.assertEqual(self.configure_scope.tags["Mymodule"], "1.1.1")
-
-
-if __name__ == "__main__":
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_crashreport.py; coverage report -m -i
-    unittest.main()

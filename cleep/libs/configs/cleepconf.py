@@ -2,11 +2,13 @@
 #  -*- coding: utf-8 -*-
 
 import ast
-import os
-from gevent import sleep
 import logging
-from passlib.hash import sha256_crypt
+import os
+import uuid
 from configparser import ConfigParser
+
+from passlib.hash import sha256_crypt
+
 from cleep.common import CORE_MODULES
 
 
@@ -57,7 +59,6 @@ class CleepConf:
             fdesc = self.cleep_filesystem.open(self.CONF, "w")
             fdesc.write("")
             self.cleep_filesystem.close(fdesc)
-            sleep(0.10)
 
         # load conf content
         fdesc = self.cleep_filesystem.open(self.CONF, "r")
@@ -80,6 +81,9 @@ class CleepConf:
         """
         Check configuration file content, adding missing section or options
 
+        Also ensures ``general.uuid`` (device identity) exists, generating a
+        uuid4 on first run when missing.
+
         Returns:
             bool: True if updated
         """
@@ -88,18 +92,83 @@ class CleepConf:
             config = self.__open()
 
             # merge with default config
-            for (section, section_keys) in self.DEFAULT_CONFIG.items():
+            for section, section_keys in self.DEFAULT_CONFIG.items():
                 # fix missing section
                 if not config.has_section(section):
                     config.add_section(section)
                     updated = True
 
                 # fix missing section keys
-                for (key, value) in section_keys.items():
+                for key, value in section_keys.items():
                     if not config.has_option(section, key):
                         config.set(section, key, str(value))
                         updated = True
+
+            if self.__ensure_device_uuid(config):
+                updated = True
             return updated
+        finally:
+            self.__close(updated)
+
+    @staticmethod
+    def __normalize_uuid(raw):
+        """
+        Normalize a stored uuid value to a non-empty string or None.
+        """
+        if raw is None:
+            return None
+        value = str(raw).strip()
+        if not value or value in ("None", "null", '""', "''"):
+            return None
+        try:
+            evaluated = ast.literal_eval(value)
+            if evaluated is None:
+                return None
+            value = str(evaluated).strip()
+        except Exception:
+            pass
+        return value or None
+
+    def __ensure_device_uuid(self, config):
+        """
+        Ensure ``general.uuid`` exists on the open ConfigParser.
+
+        Args:
+            config (ConfigParser): opened configuration
+
+        Returns:
+            bool: True if a new uuid was generated
+        """
+        if not config.has_section("general"):
+            config.add_section("general")
+
+        existing = None
+        if config.has_option("general", "uuid"):
+            existing = self.__normalize_uuid(config.get("general", "uuid"))
+        if existing:
+            return False
+
+        new_uuid = str(uuid.uuid4())
+        self.logger.debug("Generating device uuid")
+        config.set("general", "uuid", new_uuid)
+        return True
+
+    def get_device_uuid(self):
+        """
+        Return persistent Cleep instance uuid (box identity).
+
+        Generates the uuid if missing (same rules as ``check()``).
+
+        Returns:
+            str|None: device uuid
+        """
+        updated = False
+        try:
+            conf = self.__open()
+            updated = self.__ensure_device_uuid(conf)
+            if not conf.has_option("general", "uuid"):
+                return None
+            return self.__normalize_uuid(conf.get("general", "uuid"))
         finally:
             self.__close(updated)
 
@@ -170,9 +239,7 @@ class CleepConf:
             # check if module is installed
             modules = ast.literal_eval(conf.get("general", "modules"))
             if module not in modules:
-                self.logger.warning(
-                    'Trying to uninstall not installed module "%s"', module
-                )
+                self.logger.warning('Trying to uninstall not installed module "%s"', module)
                 return False
 
             # uninstall module
@@ -199,9 +266,7 @@ class CleepConf:
             # check if module installed
             modules = ast.literal_eval(conf.get("general", "modules"))
             if module not in modules:
-                self.logger.warning(
-                    'Trying to update not installed module "%s"', module
-                )
+                self.logger.warning('Trying to update not installed module "%s"', module)
                 return False
 
             # check if module not already updated
@@ -351,9 +416,7 @@ class CleepConf:
             # check if module is installed
             modules = ast.literal_eval(conf.get("general", "modules"))
             if module not in modules and module not in CORE_MODULES:
-                self.logger.warning(
-                    'Trying to enable debug for not installed module "%s"', module
-                )
+                self.logger.warning('Trying to enable debug for not installed module "%s"', module)
                 return False
 
             # check if module is in debug list

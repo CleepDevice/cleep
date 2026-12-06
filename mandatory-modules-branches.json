@@ -1,0 +1,8 @@
+{
+  "audio": "master",
+  "cleepbus": "master",
+  "network": "master",
+  "parameters": "master",
+  "system": "master",
+  "update": "master"
+}

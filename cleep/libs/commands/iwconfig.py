@@ -3,7 +3,9 @@
 
 import logging
 import time
+
 from cleep.libs.internals.console import AdvancedConsole
+
 
 class Iwconfig(AdvancedConsole):
     """
@@ -11,9 +13,9 @@ class Iwconfig(AdvancedConsole):
     """
 
     CACHE_DURATION = 2.0
-    NOT_CONNECTED = 'off/any'
-    UNASSOCIATED = 'unassociated'
-    INVALID_INTERFACE = 'no wireless extensions'
+    NOT_CONNECTED = "off/any"
+    UNASSOCIATED = "unassociated"
+    INVALID_INTERFACE = "no wireless extensions"
 
     def __init__(self):
         """
@@ -22,7 +24,7 @@ class Iwconfig(AdvancedConsole):
         AdvancedConsole.__init__(self)
 
         # members
-        self._command = '/sbin/iwconfig'
+        self._command = "/sbin/iwconfig"
         self.timestamp = None
         self.logger = logging.getLogger(self.__class__.__name__)
         # self.logger.setLevel(logging.DEBUG)
@@ -33,13 +35,13 @@ class Iwconfig(AdvancedConsole):
         Refresh all data
         """
         # check if refresh is needed
-        if self.timestamp is not None and time.time()-self.timestamp <= self.CACHE_DURATION:
-            self.logger.trace('Use cached data')
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:
+            self.logger.trace("Use cached data")
             return
 
-        pattern = r'^(?:(\w+)\s+(?:IEEE 802\.11)\s+(?:ESSID:(?:(off/any)|\"(\w+)\"))).*|(?:(\w+)\s+(no wireless extensions).*)|(?:(\w+)\s+(unassociated).*)$'
-        results = self.find('%s 2>&1' % self._command, pattern, timeout=5.0)
-        self.logger.trace('Results: %s' % results)
+        pattern = r"^(?:(\w+)\s+(?:IEEE 802\.11)\s+(?:ESSID:(?:(off/any)|\"(\w+)\"))).*|(?:(\w+)\s+(no wireless extensions).*)|(?:(\w+)\s+(unassociated).*)$"
+        results = self.find("%s 2>&1" % self._command, pattern, timeout=5.0)
+        self.logger.trace("Results: %s" % results)
 
         entries = {}
         for _, groups in results:
@@ -50,10 +52,10 @@ class Iwconfig(AdvancedConsole):
             # get useful values
             interface = groups[0]
             value = groups[1]
-            self.logger.trace('interface=%s value=%s' % (interface, value))
+            self.logger.trace("interface=%s value=%s" % (interface, value))
 
             # drop lo interface
-            if interface == 'lo':
+            if interface == "lo":
                 continue
 
             # parse values
@@ -66,13 +68,11 @@ class Iwconfig(AdvancedConsole):
             else:
                 network = value
 
-            entries[interface] = {
-                'network': network
-            }
+            entries[interface] = {"network": network}
 
         # save data
         self.interfaces = entries
-        self.logger.debug('Interfaces: %s' % entries)
+        self.logger.debug("Interfaces: %s" % entries)
 
         # update timestamp
         self.timestamp = time.time()
@@ -96,7 +96,7 @@ class Iwconfig(AdvancedConsole):
 
         return self.interfaces
 
-    def set_network_to_connect_to(self, interface, network): # pragma no cover
+    def set_network_to_connect_to(self, interface, network):  # pragma no cover
         """
         Connect interface to specified network
 
@@ -111,10 +111,9 @@ class Iwconfig(AdvancedConsole):
             bool: True if command succeed (may not be connected!)
         """
         res = self.command('%s "%s" essid "%s"' % (self._command, interface, network))
-        self.logger.debug('Command output: %s' % res['stdout'])
+        self.logger.debug("Command output: %s" % res["stdout"])
         if self.get_last_return_code() != 0:
-            self.logger.error('Unable to start interface %s' % interface)
+            self.logger.error("Unable to start interface %s" % interface)
             return False
 
         return True
-

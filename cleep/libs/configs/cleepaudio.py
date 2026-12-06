@@ -1,18 +1,20 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.exception import InvalidParameter, MissingParameter, CommandError
-from cleep.libs.configs.config import Config
+import io
 import os
 import re
-import io
+
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
+from cleep.libs.configs.config import Config
+
 
 class CleepAudio(Config):
     """
     Helper class to update and read /etc/modprobe.d/cleep-audio.conf file
     """
 
-    CONF = u'/etc/modprobe.d/cleep-audio.conf'
+    CONF = "/etc/modprobe.d/cleep-audio.conf"
 
     def __init__(self, cleep_filesystem, backup=False):
         """
@@ -21,7 +23,7 @@ class CleepAudio(Config):
         Args:
             cleep_filesystem (CleepFilesystem): CleepFilesystem instance
         """
-        Config.__init__(self, cleep_filesystem, self.CONF, u'#', backup)
+        Config.__init__(self, cleep_filesystem, self.CONF, "#", backup)
 
     def __get_entries(self):
         """
@@ -42,10 +44,10 @@ class CleepAudio(Config):
         """
         entries = []
 
-        results = self.find(u'^blacklist (.*?)$', re.UNICODE | re.MULTILINE)
+        results = self.find("^blacklist (.*?)$", re.UNICODE | re.MULTILINE)
         for group, groups in results:
-            entries.append(groups[0].replace('_', '-'))
-        self.logger.trace(u'Entries: %s' % entries)
+            entries.append(groups[0].replace("_", "-"))
+        self.logger.trace("Entries: %s" % entries)
 
         return entries
 
@@ -55,11 +57,11 @@ class CleepAudio(Config):
 
         Args:
             module_name (string): module name
-        
+
         Returns:
             bool: True if module is blacklisted
         """
-        return module_name.replace(u'_', u'-') in self.__get_entries()
+        return module_name.replace("_", "-") in self.__get_entries()
 
     def blacklist_module(self, module_name):
         """
@@ -73,10 +75,10 @@ class CleepAudio(Config):
         """
         out = True
 
-        module_name = module_name.replace(u'_', u'-')
+        module_name = module_name.replace("_", "-")
         entries = self.__get_entries()
         if module_name not in entries:
-            out = self.add_lines([u'blacklist %s' % module_name])
+            out = self.add_lines(["blacklist %s" % module_name])
 
         return out
 
@@ -92,10 +94,9 @@ class CleepAudio(Config):
         """
         out = True
 
-        module_name = module_name.replace(u'_', u'-')
+        module_name = module_name.replace("_", "-")
         entries = self.__get_entries()
         if module_name in entries:
-            out = self.remove_lines([u'blacklist %s' % module_name])
+            out = self.remove_lines(["blacklist %s" % module_name])
 
         return out
-

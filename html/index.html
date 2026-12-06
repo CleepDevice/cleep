@@ -22,26 +22,28 @@
     <md-content flex="100">
         <div ng-controller="mainController as mainCtl" layout="column">
 
-            <div md-colors="{background: 'primary-500'}" class="toolbar-content" layout="row" layout-align="start center">
-                <div class="toolbar-spacer"></div>
-                <div ng-if="!mainCtl.hostname" layout="row" layout-align="left center">
-                    <cl-icon cl-icon="cellphone" cl-class="icon-white"></cl-icon>
-                    <h1 style="padding-left:5px;" class="md-title">Cleep</h1>
+            <!-- Hidden when embedded in CleepDesktop (X-Cleep-Desktop → window.__CLEEP_DESKTOP__). -->
+            <div class="toolbar-shell" ng-if="!mainCtl.embeddedInDesktop">
+                <div md-colors="{background: 'primary-500'}" class="toolbar-content" layout="row" layout-align="start center">
+                    <div class="toolbar-spacer"></div>
+                    <div ng-if="!mainCtl.hostname" layout="row" layout-align="left center">
+                        <cl-icon cl-icon="cellphone" cl-class="icon-white"></cl-icon>
+                        <h1 style="padding-left:5px;" class="md-title">Cleep</h1>
+                    </div>
+                    <div ng-if="mainCtl.hostname.length>0" layout="row" layout-align="left center">
+                        <cl-icon cl-icon="cellphone" cl-class="icon-white"></cl-icon>
+                        <h1 style="padding-left:5px;" class="md-title">{{ mainCtl.hostname }}</h1>
+                    </div>
+                    <div class="toolbar-spacer"></div>
                 </div>
-                <div ng-if="mainCtl.hostname.length>0" layout="row" layout-align="left center">
-                    <cl-icon cl-icon="cellphone" cl-class="icon-white"></cl-icon>
-                    <h1 style="padding-left:5px;" class="md-title">{{ mainCtl.hostname }}</h1>
-                </div>
-                <div flex></div>
-                <div layout="row" layout-align="end center">
-                    <cl-toolbar></cl-toolbar>
-                </div>
-                <div class="toolbar-spacer"></div>
+                <cl-loading-bar></cl-loading-bar>
             </div>
-            <cleep-loading-bar></cleep-loading-bar>
 
             <!-- page content -->
             <div ng-view></div>
+
+            <!-- Global actions (reboot/restart, …); hidden when empty. Outside toolbar-shell so Desktop embed keeps it. -->
+            <cl-action-footer></cl-action-footer>
 
             <!-- action button -->
             <cl-app-fab></cl-app-fab>
@@ -84,10 +86,8 @@
     <script src="js/services/cleep.js?cleepversion"></script>
     <script src="js/services/confirm.js?cleepversion"></script>
     <script src="js/services/dialog.js?cleepversion"></script>
-    <script src="js/app/modules/modules.js?cleepversion"></script>
     <script src="js/app/module/module.js?cleepversion"></script>
     <script src="js/app/page/page.js?cleepversion"></script>
-    <script src="js/app/install/install.js?cleepversion"></script>
     <script src="js/app/dashboard/dashboard.js?cleepversion"></script>
 
     <!-- components -->

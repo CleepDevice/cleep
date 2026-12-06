@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import logging
 from inspect import currentframe, getframeinfo, getmodulename
 from pathlib import Path
-import logging
-from cleep.libs.internals.task import Task, CountTask, CancelableTimer
+
+from cleep.libs.internals.task import CancelableTimer, CountTask, Task
 
 
 class TaskFactory:
@@ -23,9 +24,7 @@ class TaskFactory:
         self.__app_stop_event = bootstrap["app_stop_event"]
         self.tasks = []
 
-    def create_task(
-        self, interval, task, task_args=None, task_kwargs=None, end_callback=None
-    ):
+    def create_task(self, interval, task, task_args=None, task_kwargs=None, end_callback=None):
         """
         Create new task
 
@@ -55,9 +54,7 @@ class TaskFactory:
         self.tasks.append(task)
         return task
 
-    def create_count_task(
-        self, interval, task, count, task_args=None, task_kwargs=None, end_callback=None
-    ):
+    def create_count_task(self, interval, task, count, task_args=None, task_kwargs=None, end_callback=None):
         """
         Create new count task
 

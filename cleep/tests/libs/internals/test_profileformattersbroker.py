@@ -1,24 +1,29 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os, io, shutil
+import io
+import logging
+import os
+import shutil
 import sys
+import unittest
+from unittest.mock import Mock, patch
 
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace("tests/", ""))
-import profileformattersbroker
-from cleep.libs.tests.lib import TestLib
+import cleep.libs.internals.profileformattersbroker as profileformattersbroker
+from cleep.exception import InvalidParameter, MissingParameter
 from cleep.libs.internals.profileformatter import ProfileFormatter
 from cleep.libs.internals.rendererprofile import RendererProfile
-from cleep.exception import MissingParameter, InvalidParameter
-import unittest
-import logging
-from unittest.mock import Mock, patch
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
 
 class DummyProfile(RendererProfile):
+    pass
+
+
+class OtherProfile(RendererProfile):
     pass
 
 
@@ -129,31 +134,28 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
                     fd.write("")
                 with io.open(os.path.join(app_dir, "%s.py" % app_name), "w") as fd:
                     fd.write("")
-                with io.open(
-                    os.path.join(app_dir, "%s.py" % formatter_class), "w"
-                ) as fd:
+                with io.open(os.path.join(app_dir, "%s.py" % formatter_class), "w") as fd:
                     fd.write(
                         formatter_content
                         % {
                             "formatter_class": formatter_class,
-                            "event_name": "test.event.%s" % app_name
-                            if event_name is None
-                            else event_name,
+                            "event_name": ("test.event.%s" % app_name if event_name is None else event_name),
                         }
                     )
         # inject fake apps root dir to import path
         sys.path.append(os.path.join(os.getcwd(), self.MODULES_DIR))
 
         # overwrite module paths
-        # self.p.MODULES_DIR = '../../tests/libs/internals/%s' % self.MODULES_DIR
         self.p.MODULES_DIR = self.MODULES_DIR
-        self.p.PYTHON_CLEEP_IMPORT_PATH = ""
+        self.p.PYTHON_CLEEP_MODULES_IMPORT_PATH = ""
 
     def test_configure_with_formatters(self):
         self._init_context()
         self.p.configure(self.bootstrap)
+
         formatters = self.p._ProfileFormattersBroker__existing_formatters
         logging.debug("Loaded formatters=%s" % formatters)
+
         self.assertEqual(len(formatters.keys()), 2)
         self.assertTrue("test.event.app1" in formatters.keys())
         self.assertTrue("test.event.app2" in formatters.keys())
@@ -161,18 +163,47 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
     def test_configure_without_formatters(self):
         self._init_context(add_apps=False)
         self.p.configure(self.bootstrap)
+
         formatters = self.p._ProfileFormattersBroker__existing_formatters
+
         self.assertEqual(len(formatters.keys()), 0)
+
+    def test_configure_with_installed_modules(self):
+        self._init_context()
+        self.bootstrap["installed_modules"] = ["app1"]
+        self.p.configure(self.bootstrap)
+
+        formatters = self.p._ProfileFormattersBroker__existing_formatters
+
+        self.assertEqual(list(formatters.keys()), ["test.event.app1"])
+
+    def test_load_module_formatters_already_loaded(self):
+        self._init_context()
+        self.p.configure(self.bootstrap)
+
+        with patch("cleep.libs.internals.profileformattersbroker.os.walk") as walk_mock:
+            self.p.load_module_formatters("app1")
+
+        walk_mock.assert_not_called()
+
+    def test_load_module_formatters_unknown_module(self):
+        self._init_context()
+        self.p.configure(self.bootstrap)
+
+        self.p.load_module_formatters("unknown")
+
+        self.assertIn("unknown", self.p._ProfileFormattersBroker__loaded_modules)
 
     def test_enable_debug(self):
         e = profileformattersbroker.ProfileFormattersBroker(debug_enabled=True)
+
         self.assertEqual(e.logger.getEffectiveLevel(), logging.DEBUG)
         # restore original log level
         e.logger.setLevel(logging.getLogger().getEffectiveLevel())
 
     def test_invalid_modules_path(self):
         self.p.MODULES_DIR = "dummy"
-        self.p.PYTHON_CLEEP_IMPORT_PATH = ""
+        self.p.PYTHON_CLEEP_MODULES_IMPORT_PATH = ""
 
         with self.assertRaises(Exception) as cm:
             self.p.configure(self.bootstrap)
@@ -182,13 +213,17 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
         self._init_context(formatter_content=FORMATTER_CONTENT_INVALID_CLASSNAME)
         self.p.configure(self.bootstrap)
 
-        self.assertEqual(len(self.p.get_renderers_formatters("test.event.app1")), 0)
+        result = self.p.get_renderers_formatters("test.event.app1")
+
+        self.assertEqual(len(result), 0)
 
     def test_load_formatters_invalid_syntax(self):
         self._init_context(formatter_content=FORMATTER_CONTENT_SYNTAX_ERROR)
         self.p.configure(self.bootstrap)
 
-        self.assertEqual(len(self.p.get_renderers_formatters("test.event.app1")), 0)
+        result = self.p.get_renderers_formatters("test.event.app1")
+
+        self.assertEqual(len(result), 0)
 
     def test_register_renderer(self):
         self._init_context(event_name="test.event.app1")
@@ -225,6 +260,7 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
         self.p.configure(self.bootstrap)
 
         self.p.register_renderer("app1", [DummyProfile])
+
         formatters = self.p.get_renderers_formatters("test.event.dummy")
         logging.debug("Formatters: %s" % formatters)
         self.assertEqual(formatters, {})
@@ -239,9 +275,7 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
 
         with self.assertRaises(InvalidParameter) as cm:
             self.p.register_renderer("dummymodule", {})
-        self.assertEqual(
-            cm.exception.message, 'Parameter "module_profiles" must be a list'
-        )
+        self.assertEqual(cm.exception.message, 'Parameter "module_profiles" must be a list')
 
         with self.assertRaises(InvalidParameter) as cm:
             self.p.register_renderer("dummymodule", [])
@@ -264,37 +298,32 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
         logging.debug("Formatters: %s" % formatters)
         self.assertEqual(len(formatters), 1)
 
-    @patch("profileformattersbroker.CORE_MODULES", ["app1"])
+    @patch("cleep.libs.internals.profileformattersbroker.CORE_MODULES", ["app1"])
     def test_register_renderer_best_in_app(self):
-        self._init_context(
-            event_name="test.event.test", add_apps=["app1", "app2", "app3"]
-        )
+        self._init_context(event_name="test.event.test", add_apps=["app1", "app2", "app3"])
         self.p.configure(self.bootstrap)
         self.p.register_renderer("app2", [DummyProfile])
 
         logging.debug(self.p._ProfileFormattersBroker__formatters)
         self.assertEqual(
-            self.p._ProfileFormattersBroker__formatters["test.event.test"][
-                "app2"
-            ].__class__.__name__,
+            self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
             "app2Formatter",
         )
 
-    @patch("profileformattersbroker.CORE_MODULES", ["app1"])
+    @patch("cleep.libs.internals.profileformattersbroker.CORE_MODULES", ["app1"])
     def test_register_renderer_best_in_core(self):
         self._init_context(event_name="test.event.test", add_apps=["app1", "app3"])
         self.p.configure(self.bootstrap)
+
         self.p.register_renderer("app2", [DummyProfile])
 
         logging.debug(self.p._ProfileFormattersBroker__formatters)
         self.assertEqual(
-            self.p._ProfileFormattersBroker__formatters["test.event.test"][
-                "app2"
-            ].__class__.__name__,
+            self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
             "app1Formatter",
         )
 
-    @patch("profileformattersbroker.CORE_MODULES", [])
+    @patch("cleep.libs.internals.profileformattersbroker.CORE_MODULES", [])
     def test_register_renderer_best_in_other(self):
         self._init_context(event_name="test.event.test", add_apps=["app1", "app3"])
         self.p.configure(self.bootstrap)
@@ -303,11 +332,30 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
 
         logging.debug(self.p._ProfileFormattersBroker__formatters)
         self.assertEqual(
-            self.p._ProfileFormattersBroker__formatters["test.event.test"][
-                "app2"
-            ].__class__.__name__,
+            self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
             "app1Formatter",
         )
+
+    @patch("cleep.libs.internals.profileformattersbroker.CORE_MODULES", ["app3"])
+    def test_register_renderer_best_in_core_after_other(self):
+        self._init_context(event_name="test.event.test", add_apps=["app1", "app3"])
+        self.p.configure(self.bootstrap)
+
+        self.p.register_renderer("app2", [DummyProfile])
+
+        self.assertEqual(
+            self.p._ProfileFormattersBroker__formatters["test.event.test"]["app2"].__class__.__name__,
+            "app3Formatter",
+        )
+
+    def test_register_renderer_profile_without_formatter(self):
+        self._init_context()
+        self.p.configure(self.bootstrap)
+
+        self.p.register_renderer("app1", [OtherProfile])
+
+        self.assertEqual(self.p._ProfileFormattersBroker__formatters, {})
+        self.assertEqual(self.p.get_renderers_profiles(), {"app1": ["OtherProfile"]})
 
     def test_register_renderer_no_best_formatter_found(self):
         self._init_context()
@@ -338,6 +386,7 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
 
         profiles = self.p.get_renderers_profiles()
         logging.debug("Renderers profiles: %s" % profiles)
+
         self.assertEqual(len(profiles), 1)
         self.assertEqual(list(profiles.keys())[0], "app1")
         self.assertEqual(list(profiles.values())[0][0], "DummyProfile")
@@ -350,11 +399,7 @@ class ProfileFormattersBrokerTests(unittest.TestCase):
 
         renderers = self.p.get_renderers()
         logging.debug("Renderers: %s" % renderers)
+
         self.assertEqual(len(renderers), 2)
         self.assertTrue("app1" in renderers)
         self.assertTrue("app2" in renderers)
-
-
-if __name__ == "__main__":
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_profileformattersbroker.py; coverage report -m -i
-    unittest.main()

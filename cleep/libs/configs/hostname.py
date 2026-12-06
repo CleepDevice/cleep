@@ -4,12 +4,13 @@
 from cleep.exception import MissingParameter
 from cleep.libs.configs.config import Config
 
+
 class Hostname(Config):
     """
     Helper class to update and read /etc/hostname file
     """
 
-    CONF = u'/etc/hostname'
+    CONF = "/etc/hostname"
 
     def __init__(self, cleep_filesystem, backup=True):
         """
@@ -21,7 +22,7 @@ class Hostname(Config):
         """
         Config.__init__(self, cleep_filesystem, self.CONF, backup)
 
-        #members
+        # members
         self.hostname = None
 
     def set_hostname(self, hostname):
@@ -34,7 +35,7 @@ class Hostname(Config):
         Returns:
             bool: True if hostname saved successfully, False otherwise
         """
-        if hostname is None or len(hostname)==0:
+        if hostname is None or len(hostname) == 0:
             raise MissingParameter('Parameter "hostname" is missing')
 
         self.hostname = hostname
@@ -42,12 +43,12 @@ class Hostname(Config):
 
         fd = None
         try:
-            fd = self.cleep_filesystem.open(self.CONF, u'w')
-            fd.write(u'%s' % self.hostname)
+            fd = self.cleep_filesystem.open(self.CONF, "w")
+            fd.write("%s" % self.hostname)
             result = True
         except:
             self.hostname = None
-            self.logger.exception(u'Unable to write hostname file:')
+            self.logger.exception("Unable to write hostname file:")
         finally:
             self.cleep_filesystem.close(fd)
 
@@ -61,12 +62,11 @@ class Hostname(Config):
             string: raspi hostname
         """
         if self.hostname is None:
-            fd = self.cleep_filesystem.open(self.CONF, u'r')
+            fd = self.cleep_filesystem.open(self.CONF, "r")
             content = fd.readlines()
             self.cleep_filesystem.close(fd)
 
-            if len(content)>0:
+            if len(content) > 0:
                 self.hostname = content[0].strip()
-        
-        return self.hostname
 
+        return self.hostname

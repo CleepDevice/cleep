@@ -3,8 +3,9 @@
 
 import logging
 import os
-from zipfile import ZipFile, ZIP_DEFLATED
 from tempfile import NamedTemporaryFile
+from zipfile import ZIP_DEFLATED, ZipFile
+
 
 class CleepBackup:
     """
@@ -14,8 +15,9 @@ class CleepBackup:
 
     It uses rsync to backup files locally
     """
-    CLEEP_PATH = '/etc/cleep/'
-    BACKUP_PATH = '/etc/cleep.bak/'
+
+    CLEEP_PATH = "/etc/cleep/"
+    BACKUP_PATH = "/etc/cleep.bak/"
 
     def __init__(self, cleep_filesystem, crash_report):
         """
@@ -27,7 +29,7 @@ class CleepBackup:
         self.crash_report = crash_report
         self.cleep_filesystem = cleep_filesystem
 
-    def backup(self): # pragma: no cover
+    def backup(self):  # pragma: no cover
         """
         Backup configuration files on filesystem
 
@@ -48,7 +50,7 @@ class CleepBackup:
         """
         fd = NamedTemporaryFile(delete=False)
         archive_name = fd.name
-        archive = ZipFile(fd, 'w', ZIP_DEFLATED)
+        archive = ZipFile(fd, "w", ZIP_DEFLATED)
         for f in os.listdir(self.CLEEP_PATH):
             # build path
             fullpath = os.path.join(self.CLEEP_PATH, f)
@@ -56,4 +58,3 @@ class CleepBackup:
         archive.close()
 
         return archive_name
-        

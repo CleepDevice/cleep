@@ -1,11 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.internals.console import Console
-from cleep.libs.commands.blkid import Blkid
-from cleep.libs.commands.lsblk import Lsblk
 import re
 import time
+
+from cleep.libs.commands.blkid import Blkid
+from cleep.libs.commands.lsblk import Lsblk
+from cleep.libs.internals.console import Console
+
 
 class Cmdline(Console):
     """
@@ -20,7 +22,7 @@ class Cmdline(Console):
         """
         Console.__init__(self)
 
-        #members
+        # members
         self.blkid = Blkid()
         self.lsblk = Lsblk()
         self.timestamp = None
@@ -31,54 +33,58 @@ class Cmdline(Console):
         """
         Refresh data
         """
-        #check if refresh is needed
-        if self.timestamp is not None and time.time()-self.timestamp<=self.CACHE_DURATION:
+        # check if refresh is needed
+        if self.timestamp is not None and time.time() - self.timestamp <= self.CACHE_DURATION:
             return
 
-        res = self.command(u'/bin/cat /proc/cmdline')
-        if not res[u'error'] and not res[u'killed']:
-            #parse data
-            matches = re.finditer(r'root=(.*?)\s', u'\n'.join(res[u'stdout']), re.UNICODE | re.MULTILINE)
+        res = self.command("/bin/cat /proc/cmdline")
+        if not res["error"] and not res["killed"]:
+            # parse data
+            matches = re.finditer(r"root=(.*?)\s", "\n".join(res["stdout"]), re.UNICODE | re.MULTILINE)
             for matchNum, match in enumerate(matches):
                 groups = match.groups()
-                if len(groups)==1:
-                    self.logger.trace('Groups: %s' % groups)
-                    if groups[0].startswith(u'UUID='):
-                        #get device from uuid
-                        uuid = groups[0].replace(u'UUID=', u'')
+                if len(groups) == 1:
+                    self.logger.trace("Groups: %s" % groups)
+                    if groups[0].startswith("UUID="):
+                        # get device from uuid
+                        uuid = groups[0].replace("UUID=", "")
                         device = self.blkid.get_device_by_uuid(uuid)
-                        self.logger.trace('device=%s' % device)
-                        root_device = device[u'device']
-                    elif groups[0].startswith(u'PARTUUID='):
-                        #get device from uuid
-                        partuuid = groups[0].replace(u'PARTUUID=', u'')
-                        self.logger.trace('partuuid=%s' % partuuid)
+                        self.logger.trace("device=%s" % device)
+                        root_device = device["device"]
+                    elif groups[0].startswith("PARTUUID="):
+                        # get device from uuid
+                        partuuid = groups[0].replace("PARTUUID=", "")
+                        self.logger.trace("partuuid=%s" % partuuid)
                         device = self.blkid.get_device_by_partuuid(partuuid)
-                        self.logger.trace('device=%s' % device)
-                        root_device = device[u'device']
+                        self.logger.trace("device=%s" % device)
+                        root_device = device["device"]
                     else:
-                        #get device from path
+                        # get device from path
                         uuid = groups[0]
                         device = self.blkid.get_device_by_uuid(uuid)
-                        self.logger.trace('device=%s' % device)
-                        root_device = device[u'device']
+                        self.logger.trace("device=%s" % device)
+                        root_device = device["device"]
 
-                    #get file system infos
-                    drives = self.lsblk.get_drives()
+                    # Partition device name (mmcblk0p2 / sda2 / nvme0n1p2)
+                    part_name = root_device.replace("/dev/", "")
+                    self.root_partition = part_name
 
-                    #save data
-                    self.root_drive = root_device.replace(u'/dev/', u'')
-                    self.root_partition = None
-                    for drive, partition in drives.items():
-                        if self.root_drive.find(drive)!=-1:
-                            self.root_partition = partition
+                    # Parent drive from lsblk tree (mmcblk0 / sda / nvme0n1)
+                    self.root_drive = None
+                    devices = self.lsblk.get_devices_infos()
+                    for drive, parts in devices.items():
+                        if part_name in parts:
+                            self.root_drive = drive
                             break
+                    if self.root_drive is None:
+                        # Root is the disk itself, or lsblk did not list it
+                        self.root_drive = part_name
 
         self.timestamp = time.time()
 
     def get_root_drive(self):
         """
-        Return root drive
+        Return root drive (disk name, e.g. mmcblk0)
 
         Returns:
             string: root drive
@@ -88,11 +94,10 @@ class Cmdline(Console):
 
     def get_root_partition(self):
         """
-        Return root partition
+        Return root partition (device name, e.g. mmcblk0p2)
 
         Returns:
             string: root partition
         """
         self.__refresh()
         return self.root_partition
-

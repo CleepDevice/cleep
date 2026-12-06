@@ -1,18 +1,17 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
-import sys
-
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace("tests/", ""))
-from sun import Sun
-from cleep.libs.tests.lib import TestLib
-import unittest
-import logging
 import datetime
-from dateutil.tz import gettz
+import logging
+import os
+import unittest
 from unittest.mock import Mock, patch
+
+from dateutil.tz import gettz
+
+from cleep.libs.internals.sun import Sun
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -25,13 +24,13 @@ class MockedTimezone:
         return gettz("Europe/Paris")
 
 
-@patch("sun.tz", MockedTimezone())
+@patch("cleep.libs.internals.sun.tz", MockedTimezone())
 class SunTests(unittest.TestCase):
     def setUp(self):
         TestLib()
         logging.basicConfig(
             level=LOG_LEVEL,
-            format=u"%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
+            format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
         )
 
         self.s = Sun()
@@ -151,8 +150,3 @@ class SunTests(unittest.TestCase):
         # with self.assertRaises(Exception) as cm:
         #    self.s.sunrise()
         # self.assertEqual(str(cm.exception), 'The sun never rises on this location (on the specified date)')
-
-
-if __name__ == "__main__":
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_sun.py; coverage report -m -i
-    unittest.main()

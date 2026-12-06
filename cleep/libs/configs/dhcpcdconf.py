@@ -3,10 +3,11 @@
 
 import os
 import re
+
 from cleep.exception import InvalidParameter, MissingParameter
 from cleep.libs.configs.config import Config
 from cleep.libs.internals.console import Console
-from cleep.libs.internals.tools import netmask_to_cidr, cidr_to_netmask
+from cleep.libs.internals.tools import cidr_to_netmask, netmask_to_cidr
 
 
 class DhcpcdConf(Config):
@@ -141,9 +142,7 @@ class DhcpcdConf(Config):
 
         return None
 
-    def add_static_interface(
-        self, interface, ip_address, gateway, netmask, dns_address=None
-    ):
+    def add_static_interface(self, interface, ip_address, gateway, netmask, dns_address=None):
         """
         Add new static interface
 
@@ -204,17 +203,13 @@ class DhcpcdConf(Config):
             MissingParameter
         """
         # delete interface configuration lines
-        count = self.remove_after(
-            rf"^\s*interface\s*{interface['interface']}\s*$", r"^\s*static.*$", 4
-        )
+        count = self.remove_after(rf"^\s*interface\s*{interface['interface']}\s*$", r"^\s*static.*$", 4)
         if count != 4:  # pragma: no cover
             return False
 
         return True
 
-    def add_fallback_interface(
-        self, interface, ip_address, gateway, netmask, dns_address=None
-    ):
+    def add_fallback_interface(self, interface, ip_address, gateway, netmask, dns_address=None):
         """
         Configure fallback static interface
 
@@ -252,9 +247,7 @@ class DhcpcdConf(Config):
         # prepare configuration content
         lines = []
         lines.append(f"\nprofile fallback_{interface}\n")
-        lines.append(
-            f"static ip_address={ip_address}/{netmask_to_cidr(netmask)}\n"
-        )
+        lines.append(f"static ip_address={ip_address}/{netmask_to_cidr(netmask)}\n")
         lines.append(f"static routers={gateway}\n")
         lines.append(f"static domain_name_servers={dns_address}\n")
         lines.append(f"\ninterface {interface}\n")
@@ -286,9 +279,7 @@ class DhcpcdConf(Config):
 
         # delete profile data
         if interface["fallback"] is not None:
-            count = self.remove_after(
-                rf"^\s*profile\s*{interface['fallback']}\s*$", r"^\s*static.*$", 6
-            )
+            count = self.remove_after(rf"^\s*profile\s*{interface['fallback']}\s*$", r"^\s*static.*$", 6)
             if count != 4:  # pragma: no cover
                 return False
 

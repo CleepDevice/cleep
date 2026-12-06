@@ -1,17 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace("tests/", ""))
-from udevadm import Udevadm
-from cleep.libs.tests.lib import TestLib
-import unittest
 import logging
+import os
 import time
-from cleep.libs.tests.common import get_log_level
+import unittest
 from unittest.mock import Mock
+
+from cleep.libs.commands.udevadm import Udevadm
+from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -169,12 +167,13 @@ UDEV_SATA = [
     "CURRENT_TAGS=:systemd:",
 ]
 
+
 class LsblkTests(unittest.TestCase):
     def setUp(self):
         TestLib()
         logging.basicConfig(
             level=LOG_LEVEL,
-            format=u"%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
+            format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
         )
         self.u = Udevadm()
 
@@ -182,11 +181,13 @@ class LsblkTests(unittest.TestCase):
         pass
 
     def test_get_device_type_mmc(self):
-        self.u.command = Mock(return_value={
-            "killed": False,
-            "error": False,
-            "stdout": UDEV_MMC,
-        })
+        self.u.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "stdout": UDEV_MMC,
+            }
+        )
 
         mmcblk0 = self.u.get_device_type("mmcblk0")
         logging.debug("Mmcblk0: %s" % mmcblk0)
@@ -194,11 +195,13 @@ class LsblkTests(unittest.TestCase):
         self.assertEqual(mmcblk0, self.u.TYPE_MMC)
 
     def test_get_device_type_usb(self):
-        self.u.command = Mock(return_value={
-            "killed": False,
-            "error": False,
-            "stdout": UDEV_USB,
-        })
+        self.u.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "stdout": UDEV_USB,
+            }
+        )
 
         mmcblk0 = self.u.get_device_type("mmcblk0")
         logging.debug("Mmcblk0: %s" % mmcblk0)
@@ -206,11 +209,13 @@ class LsblkTests(unittest.TestCase):
         self.assertEqual(mmcblk0, self.u.TYPE_USB)
 
     def test_get_device_type_sdcard1(self):
-        self.u.command = Mock(return_value={
-            "killed": False,
-            "error": False,
-            "stdout": UDEV_SDCARD1,
-        })
+        self.u.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "stdout": UDEV_SDCARD1,
+            }
+        )
 
         mmcblk0 = self.u.get_device_type("mmcblk0")
         logging.debug("Mmcblk0: %s" % mmcblk0)
@@ -218,11 +223,13 @@ class LsblkTests(unittest.TestCase):
         self.assertEqual(mmcblk0, self.u.TYPE_SDCARD)
 
     def test_get_device_type_sdcard2(self):
-        self.u.command = Mock(return_value={
-            "killed": False,
-            "error": False,
-            "stdout": UDEV_SDCARD2,
-        })
+        self.u.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "stdout": UDEV_SDCARD2,
+            }
+        )
 
         mmcblk0 = self.u.get_device_type("mmcblk0")
         logging.debug("Mmcblk0: %s" % mmcblk0)
@@ -230,11 +237,13 @@ class LsblkTests(unittest.TestCase):
         self.assertEqual(mmcblk0, self.u.TYPE_SDCARD)
 
     def test_get_device_type_sata1(self):
-        self.u.command = Mock(return_value={
-            "killed": False,
-            "error": False,
-            "stdout": UDEV_SATA,
-        })
+        self.u.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "stdout": UDEV_SATA,
+            }
+        )
 
         mmcblk0 = self.u.get_device_type("mmcblk0")
         logging.debug("Mmcblk0: %s" % mmcblk0)
@@ -242,11 +251,13 @@ class LsblkTests(unittest.TestCase):
         self.assertEqual(mmcblk0, self.u.TYPE_ATA)
 
     def test_get_device_type_sata2(self):
-        self.u.command = Mock(return_value={
-            "killed": False,
-            "error": False,
-            "stdout": filter(lambda item: item.startswith('ID_BUS'), UDEV_SATA),
-        })
+        self.u.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "stdout": filter(lambda item: item.startswith("ID_BUS"), UDEV_SATA),
+            }
+        )
 
         mmcblk0 = self.u.get_device_type("mmcblk0")
         logging.debug("Mmcblk0: %s" % mmcblk0)
@@ -260,11 +271,4 @@ class LsblkTests(unittest.TestCase):
         tick = time.time()
         self.u.get_device_type("mmcblk0")
         with_cache_duration = time.time() - tick
-        self.assertLess(
-            with_cache_duration, without_cache_duration, "Cache seems to not be used"
-        )
-
-
-if __name__ == "__main__":
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_udevadm.py; coverage report -m -i
-    unittest.main()
+        self.assertLess(with_cache_duration, without_cache_duration, "Cache seems to not be used")

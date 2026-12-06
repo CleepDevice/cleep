@@ -1,0 +1,23 @@
+[tool.black]
+line-length = 130
+target-version = ["py39"]
+extend-exclude = '''
+/(
+  \.venv
+  | docs/_build
+  | modules
+)/
+'''
+
+[tool.isort]
+profile = "black"
+line_length = 130
+known_first_party = ["cleep"]
+known_third_party = ["pytest"]
+skip_glob = [".venv/**", "docs/_build/**", "modules/**"]
+
+[tool.pylint.format]
+max-line-length = 130
+
+[tool.pydocstyle]
+convention = "google"

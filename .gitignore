@@ -6,6 +6,7 @@ cleep/test.py
 node_modules/
 docs/_build
 dist/
+*.egg-info/
 **/*.swp
 **/.coverage*
 **/coverage.xml
@@ -24,6 +25,8 @@ docs/*docs.zip
 docs/*docs.xml
 docs/source
 .vscode
+.venv/
+.pytest_cache/
 .pybuild
 debian/.debhelper
 /tmp

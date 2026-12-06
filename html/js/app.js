@@ -1,3 +1,4 @@
+/*global angular*/
 /**
  * Main application
  */
@@ -12,17 +13,70 @@ var Cleep = angular.module(
  * It holds some generic stuff like polling request, loaded services...
  */
 Cleep
-.controller('mainController', ['$rootScope', '$scope', 'rpcService', 'cleepService', 'blockUI', 'toastService', '$route', '$mdDialog', '$timeout',
-function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $route, $mdDialog, $timeout) {
+.controller('mainController', ['$rootScope', '$scope', 'rpcService', 'cleepService', 'blockUI', 'toastService', '$mdDialog', '$timeout', '$window',
+function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $mdDialog, $timeout, $window) {
 
     var self = this;
     self.rebooting = false;
     self.restarting = false;
+    self.syncing = false;
+    // True once polling failed while syncing (expected drop during Cleep restart)
+    self.syncDisconnectSeen = false;
     self.notConnected = false;
     self.reloadConfig = false;
+    self.uiReloadScheduled = false;
     self.hostname = '';
     self.pollingTimeout = 0;
     self.nextPollingTimeout = 1;
+    // CleepDesktop webview (also exposed to apps via cleepService.isEmbeddedInDesktop).
+    self.embeddedInDesktop = cleepService.isEmbeddedInDesktop();
+    if (self.embeddedInDesktop && $window.document && $window.document.documentElement) {
+        $window.document.documentElement.classList.add('cleep-desktop-embed');
+        if ($window.document.body) {
+            $window.document.body.classList.add('cleep-desktop-embed');
+        }
+    }
+
+    /**
+     * Hard-reload the UI once (resets Angular injector / ocLazyLoad singletons).
+     */
+    self.__hardReloadUi = function() {
+        if (self.uiReloadScheduled) {
+            return;
+        }
+        self.uiReloadScheduled = true;
+        $window.location.reload();
+    };
+
+    /**
+     * Reload config after reconnect/restart with a short grace period and retries.
+     * Avoids racing asset loads against a device that is still coming back up.
+     * Ends with a full page reload so updated app frontends are picked up.
+     */
+    self.__reloadAfterReconnect = function(message) {
+        // Wait for nginx/Cleep to accept connections again after restart/sync
+        return $timeout(angular.noop, 1500)
+            .then(function() {
+                return cleepService.withLoadRetry(function() {
+                    return self.loadConfig(false);
+                }, {
+                    label: 'application config',
+                    maxAttempts: 5,
+                    delayMs: 1000,
+                });
+            })
+            .then(function() {
+                if (message && message.length > 0) {
+                    toast.success(message);
+                }
+                blockUI.stop();
+                self.__hardReloadUi();
+            }, function(err) {
+                console.error('Unable to reload application config after reconnect:', err);
+                blockUI.stop();
+                toast.error('Unable to reload device configuration');
+            });
+    };
 
     /**
      * Handle polling
@@ -32,23 +86,28 @@ function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $route, $
             .then(function(response) {
                 message = '';
 
-                if( self.rebooting || self.restarting ) {
+                // Sync keeps the connection up during the quiet period; only treat
+                // success as "back online" after a disconnect was seen while syncing.
+                if (self.rebooting || self.restarting || (self.syncing && self.syncDisconnectSeen)) {
                     // toast message
-                    if( self.rebooting ) {
+                    if (self.rebooting) {
                         message = 'Device has rebooted';
-                    } else if( self.restarting ) {
+                    } else if (self.syncing) {
+                        message = 'Sources synchronized';
+                    } else if (self.restarting) {
                         message = 'Application has restarted';
                     }
-                    
+
                     // system has started
                     self.rebooting = false;
                     self.restarting = false;
+                    self.syncing = false;
+                    self.syncDisconnectSeen = false;
 
                     // reload application config
                     self.reloadConfig = true;
-                } else if( self.notConnected ) {
+                } else if (self.notConnected) {
                     // unblock ui
-                    blockUI.stop();
                     self.notConnected = false;
                     $mdDialog.cancel();
 
@@ -60,32 +119,23 @@ function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $route, $
                 }
 
                 // reload application config after restart/reboot/connection loss
-                if( self.reloadConfig ) {
+                if (self.reloadConfig) {
                     self.reloadConfig = false;
-                    self.loadConfig(false)
-                        .then(function() {
-                            // toast message
-                            if( message && message.length>0 ) {
-                                toast.success(message);
-                            }
-
-                            // force displayed component reloading
-                            $route.reload();
-
-                            // unblock ui
-                            blockUI.stop();
-                    });
+                    self.__reloadAfterReconnect(message);
                 }
 
-                if( response && response.data && !response.error ) {
+                if (response && response.data && !response.error) {
                     // handle system events
-                    if( response.data.event=='system.device.reboot' ) {
+                    if (response.data.event === 'system.device.reboot') {
                         self.rebooting = true;
                         blockUI.start({message:'Device is rebooting...', submessage:'Please wait, it might take some time.', spinner:true, icon:null});
-                    } else if( response.data.event=='system.cleep.restart' ) {
+                    } else if (response.data.event=='system.cleep.restart') {
                         self.restarting = true;
-                        blockUI.start({message:'Cleep is restarting...', submessage:'Please wait few seconds.', spinner:true, icon:null});
-                    } else if( response.data.event=='system.device.poweroff' ) {
+                        // Keep "Synchronizing sources..." when restart is caused by cleep-cli watch
+                        if (!self.syncing) {
+                            blockUI.start({message:'Cleep is restarting...', submessage:'Please wait few seconds.', spinner:true, icon:null});
+                        }
+                    } else if (response.data.event === 'system.device.poweroff') {
                         blockUI.start({message:'Device is powering off.', submessage:'Device will disconnect in few seconds.', spinner:true, icon:null});
                     } else {
                         // broadcast received message
@@ -103,24 +153,25 @@ function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $route, $
                 $timeout(self.polling, 0);
             }, 
             function(err) {
-                if( !self.rebooting && !self.restarting )
-                {
+                if (!self.rebooting && !self.restarting && !self.syncing) {
                     // error occured, differ next polling
                     /*self.nextPollingTimeout *= 2;
-                    if( self.nextPollingTimeout>300 )
-                    {
+                    if (self.nextPollingTimeout>300) {
                         // do not exceed polling timeout over 5 minutes
                         self.nextPollingTimeout /= 2;
                     }*/
                     self.nextPollingTimeout = 2;
 
                     // handle connection loss
-                    if( err=='Connection problem' && !self.notConnected ) {
+                    if (err=='Connection problem' && !self.notConnected) {
                         blockUI.start({message:'Connection lost with the device.', submessage:null, spinner:false, icon:'close-network'});
                         self.notConnected = true;
                     }
                 } else {
-                    // during reboot try every seconds
+                    // during reboot / restart / source sync keep polling frequently
+                    if (self.syncing) {
+                        self.syncDisconnectSeen = true;
+                    }
                     self.nextPollingTimeout = 1;
                 }
                 $timeout(self.polling, self.nextPollingTimeout*1000);
@@ -133,19 +184,19 @@ function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $route, $
      * @return promise
      */
     self.loadConfig = function(withBlockUi) {
-        if( withBlockUi===undefined || withBlockUi===null ) {
+        if (withBlockUi===undefined || withBlockUi===null) {
             withBlockUi = true;
         }
 
         // block ui
-        if( withBlockUi ) {
+        if (withBlockUi) {
             blockUI.start({message:'Loading data...', submessage:'Please wait', icon:null, spinner:true});
         }
 
         return cleepService.loadConfig()
             .finally(function() {
                 //unblock ui
-                if( withBlockUi ) {
+                if (withBlockUi) {
                     blockUI.stop();
                 }
 
@@ -161,6 +212,26 @@ function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $route, $
      * Init main controller
      */
     self.init = function() {
+        // system.cleep.needrestart only means "backend restart required".
+        // Do not hard-reload the SPA here: that would dismiss open dialogs
+        // (e.g. create-app) while Cleep is still running. The system app
+        // already shows the toolbar Restart button on this event.
+
+        // cleep-cli watch sync: expected short disconnect while Cleep restarts.
+        // Keep "Synchronizing sources..." and skip "Connection lost...".
+        $rootScope.$on('developer.sync.started', function() {
+            self.syncing = true;
+            self.syncDisconnectSeen = false;
+        });
+        $rootScope.$on('developer.sync.done', function() {
+            self.syncing = false;
+            self.syncDisconnectSeen = false;
+        });
+        $rootScope.$on('developer.sync.failed', function() {
+            self.syncing = false;
+            self.syncDisconnectSeen = false;
+        });
+
         // launch polling
         $timeout(self.polling, 0);
 
@@ -177,7 +248,7 @@ function($rootScope, $scope, rpcService, cleepService, blockUI, toast, $route, $
             return cleepService.modules['parameters'];
         },
         function(newValue) {
-            if( !angular.isUndefined(newValue) ) {
+            if (!angular.isUndefined(newValue)) {
                 self.hostname = newValue.config.hostname;
             }
         }

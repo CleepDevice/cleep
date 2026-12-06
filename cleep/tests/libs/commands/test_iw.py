@@ -1,16 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace("tests/", ""))
-from iw import Iw
-from cleep.libs.tests.lib import TestLib
-import unittest
 import logging
-from cleep.libs.tests.common import get_log_level
+import os
+import unittest
 from unittest.mock import Mock
+
+from cleep.libs.commands.iw import Iw
+from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 OUTPUT = [
@@ -33,9 +31,7 @@ OUTPUT = [
 class IwTests(unittest.TestCase):
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format=u"%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
         self.i = Iw()
 
     def tearDown(self):
@@ -45,7 +41,7 @@ class IwTests(unittest.TestCase):
         self.assertTrue(self.i.is_installed())
 
     def test_get_adapters(self):
-        self.i.command = Mock(return_value={ "stdout":OUTPUT, "returncode":0 })
+        self.i.command = Mock(return_value={"stdout": OUTPUT, "returncode": 0})
 
         adapters = self.i.get_adapters()
         logging.debug("Adapters: %s" % adapters)
@@ -55,7 +51,19 @@ class IwTests(unittest.TestCase):
             self.assertTrue("interface" in values)
             self.assertTrue("network" in values)
 
+    def test_get_adapters_with_connected_network(self):
+        self.i.command = Mock(return_value={"stdout": OUTPUT + ["                ssid MyNetwork "], "returncode": 0})
 
-if __name__ == "__main__":
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_iw.py; coverage report -m -i
-    unittest.main()
+        adapters = self.i.get_adapters()
+
+        self.assertEqual(adapters["wlan0"]["interface"], "wlan0")
+        self.assertEqual(adapters["wlan0"]["network"], "MyNetwork")
+
+    def test_get_adapters_ssid_without_interface_ignored(self):
+        self.i.command = Mock(
+            return_value={"stdout": ["                ssid Orphan ", "        Interface wlan0 "], "returncode": 0}
+        )
+
+        adapters = self.i.get_adapters()
+
+        self.assertEqual(adapters, {"wlan0": {"interface": "wlan0", "network": None}})

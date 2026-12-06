@@ -1,15 +1,14 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace('tests/', ''))
-from iwconfig import Iwconfig
-from cleep.libs.tests.lib import TestLib
-import unittest
 import logging
+import os
+import unittest
 from unittest.mock import Mock
+
+from cleep.libs.commands.iwconfig import Iwconfig
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -33,34 +32,51 @@ wlx086a0a97728f  IEEE 802.11  ESSID:off/any
           Encryption key:off
           Power Management:on"""
 
+
 class IwconfigTests(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(level=LOG_LEVEL, format=u'%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s')
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
         self.i = Iwconfig()
 
     def tearDown(self):
         pass
 
     def test_get_interfaces(self):
-        self.i.command = Mock(return_value={
-            'returncode': 0,
-            'error': False,
-            'killed': False,
-            'stdout': FAKE_OUPUT.split('\n'),
-            'stderr': None,
-        })
+        self.i.command = Mock(
+            return_value={
+                "returncode": 0,
+                "error": False,
+                "killed": False,
+                "stdout": FAKE_OUPUT.split("\n"),
+                "stderr": None,
+            }
+        )
         self.i.get_last_return_code = Mock(return_value=0)
 
         interfaces = self.i.get_interfaces()
         logging.debug(interfaces)
-        self.assertFalse('lo' in list(interfaces.keys()))
+        self.assertFalse("lo" in list(interfaces.keys()))
         self.assertGreaterEqual(len(interfaces), 1)
-        if len(interfaces)>0:
+        if len(interfaces) > 0:
             interface = interfaces[list(interfaces.keys())[0]]
-            self.assertTrue('network' in list(interface.keys()))
+            self.assertTrue("network" in list(interface.keys()))
 
-if __name__ == '__main__':
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_iwconfig.py; coverage report -m -i
-    unittest.main()
+    def test_get_interfaces_use_cache(self):
+        self.i.command = Mock(
+            return_value={
+                "returncode": 0,
+                "error": False,
+                "killed": False,
+                "stdout": FAKE_OUPUT.split("\n"),
+                "stderr": None,
+            }
+        )
+        self.i.get_last_return_code = Mock(return_value=0)
+
+        first = self.i.get_interfaces()
+        second = self.i.get_interfaces()
+
+        self.assertEqual(first, second)
+        self.assertEqual(self.i.command.call_count, 1)

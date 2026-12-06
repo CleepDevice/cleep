@@ -2,20 +2,22 @@
 # -*- coding: utf-8 -*-
 
 import logging
-import re
 import os
+import re
 import uuid
+
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
 from cleep.libs.internals.console import AdvancedConsole
-from cleep.exception import CommandError, MissingParameter, InvalidParameter
+
 
 class Alsa(AdvancedConsole):
     """
     Alsa commands helper (aplay, arecord, amixer).
     """
 
-    FORMAT_S16LE = 'S16_LE'
-    FORMAT_S24LE = 'S24_LE'
-    FORMAT_S32LE = 'S32_LE'
+    FORMAT_S16LE = "S16_LE"
+    FORMAT_S24LE = "S24_LE"
+    FORMAT_S32LE = "S32_LE"
 
     CHANNELS_MONO = 1
     CHANNELS_STEREO = 2
@@ -25,10 +27,10 @@ class Alsa(AdvancedConsole):
     RATE_44K = 44100
     RATE_48K = 48000
 
-    SIMPLE_MIXER_CONTROL = 'Simple mixer control'
+    SIMPLE_MIXER_CONTROL = "Simple mixer control"
 
-    CGET = 'cget'
-    CSET = 'cset'
+    CGET = "cget"
+    CSET = "cset"
 
     def __init__(self, cleep_filesystem):
         """
@@ -72,27 +74,27 @@ class Alsa(AdvancedConsole):
                 }
 
         """
-        results = self.find(command, r'^(?:card (\d)): (.*) \[(.*)\].*(?:device (\d)): (.*).\[(.*)\].*$')
+        results = self.find(command, r"^(?:card (\d)): (.*) \[(.*)\].*(?:device (\d)): (.*).\[(.*)\].*$")
         entries = {}
         for _, groups in results:
-            self.logger.trace('groups (%d): %s' % (len(groups), groups))
+            self.logger.trace("groups (%d): %s" % (len(groups), groups))
 
-            if len(groups) != 6: # pragma: no cover
+            if len(groups) != 6:  # pragma: no cover
                 continue
 
             # card id
             card_id = 0
             try:
                 card_id = int(groups[0])
-            except Exception: # pragma: no cover
-                self.logger.exception('Invalid card id:')
+            except Exception:  # pragma: no cover
+                self.logger.exception("Invalid card id:")
 
             # device id
             device_id = 0
             try:
                 device_id = int(groups[3])
-            except Exception: # pragma: no cover
-                self.logger.exception('Invalid device id:')
+            except Exception:  # pragma: no cover
+                self.logger.exception("Invalid device id:")
 
             # names (prefer using 2nd name in [] if not empty)
             card_name = groups[1].strip()
@@ -102,16 +104,12 @@ class Alsa(AdvancedConsole):
 
             # store entry
             if card_id not in entries:
-                entries[card_id] = {
-                    'name': card_name,
-                    'desc': card_desc,
-                    'devices': {}
-                }
-            entries[card_id]['devices'][device_id] = {
-                'deviceid': device_id,
-                'cardid': card_id,
-                'name': device_name,
-                'desc': device_desc,
+                entries[card_id] = {"name": card_name, "desc": card_desc, "devices": {}}
+            entries[card_id]["devices"][device_id] = {
+                "deviceid": device_id,
+                "cardid": card_id,
+                "name": device_name,
+                "desc": device_desc,
             }
 
         return entries
@@ -141,16 +139,16 @@ class Alsa(AdvancedConsole):
         # get selected device name
         cmd = '/usr/bin/amixer info | grep "Card default"'
         resp = self.command(cmd)
-        if resp['error'] or resp['killed']:
-            return None # pragma: no cover
+        if resp["error"] or resp["killed"]:
+            return None  # pragma: no cover
         try:
-            stdout = resp['stdout'][0].replace('Card default ', '')
-            parts = stdout.split('/')
-            self.logger.debug('amixer info output and splits: %s - %s', resp['stdout'], parts)
-            return self.get_device_infos(parts[0].replace('\'', ''), parts[1].replace('\'', ''))
+            stdout = resp["stdout"][0].replace("Card default ", "")
+            parts = stdout.split("/")
+            self.logger.debug("amixer info output and splits: %s - %s", resp["stdout"], parts)
+            return self.get_device_infos(parts[0].replace("'", ""), parts[1].replace("'", ""))
 
-        except Exception: # pragma: no cover
-            self.logger.exception('Error parsing amixer command result:')
+        except Exception:  # pragma: no cover
+            self.logger.exception("Error parsing amixer command result:")
 
         return None
 
@@ -181,7 +179,7 @@ class Alsa(AdvancedConsole):
 
         """
         if not device_name:
-            self.logger.warning('No device name specified, unable to get device infos')
+            self.logger.warning("No device name specified, unable to get device infos")
             return None
 
         playback_devices = self.get_playback_devices()
@@ -189,14 +187,14 @@ class Alsa(AdvancedConsole):
         desc_pattern = re.compile(device_desc, re.IGNORECASE) if device_desc else None
 
         for _, card in playback_devices.items():
-            if name_pattern.match(card['name']):
+            if name_pattern.match(card["name"]):
                 return card
-            if desc_pattern and desc_pattern.match(card['desc']):
+            if desc_pattern and desc_pattern.match(card["desc"]):
                 return card
-            for _, device in card['devices'].items():
-                if name_pattern.match(device['name']):
+            for _, device in card["devices"].items():
+                if name_pattern.match(device["name"]):
                     return card
-                if desc_pattern and desc_pattern.match(device['desc']):
+                if desc_pattern and desc_pattern.match(device["desc"]):
                     return card
 
         return None
@@ -208,10 +206,10 @@ class Alsa(AdvancedConsole):
         Returns:
             list: list of controls
         """
-        results = self.find('/usr/bin/amixer scontrols', r"^.*'(.*)',\d+$")
+        results = self.find("/usr/bin/amixer scontrols", r"^.*'(.*)',\d+$")
         controls = []
         for _, groups in results:
-            self.logger.trace('groups (%d): %s' % (len(groups), groups))
+            self.logger.trace("groups (%d): %s" % (len(groups), groups))
             controls.append(groups[0])
 
         return controls
@@ -233,17 +231,19 @@ class Alsa(AdvancedConsole):
                 ]
 
         """
-        results = self.find('/usr/bin/amixer controls', r"^numid=(\d+),iface=(.*?),name='(.*)'$")
+        results = self.find("/usr/bin/amixer controls", r"^numid=(\d+),iface=(.*?),name='(.*)'$")
         controls = []
         for _, groups in results:
-            self.logger.trace('groups (%d): %s' % (len(groups), groups))
-            if len(groups) != 3: # pragma: no cover
+            self.logger.trace("groups (%d): %s" % (len(groups), groups))
+            if len(groups) != 3:  # pragma: no cover
                 continue
-            controls.append({
-                'numid': int(groups[0]),
-                'iface': groups[1],
-                'name': groups[2],
-            })
+            controls.append(
+                {
+                    "numid": int(groups[0]),
+                    "iface": groups[1],
+                    "name": groups[2],
+                }
+            )
 
         return controls
 
@@ -272,7 +272,7 @@ class Alsa(AdvancedConsole):
                 }
 
         """
-        return self.__devices_command('/usr/bin/aplay --list-devices')
+        return self.__devices_command("/usr/bin/aplay --list-devices")
 
     def get_capture_devices(self):
         """
@@ -299,7 +299,7 @@ class Alsa(AdvancedConsole):
                 }
 
         """
-        return self.__devices_command('/usr/bin/arecord --list-devices')
+        return self.__devices_command("/usr/bin/arecord --list-devices")
 
     def __amixer_command(self, command):
         """
@@ -311,15 +311,15 @@ class Alsa(AdvancedConsole):
         Returns:
             dict:
         """
-        self.logger.debug('Amixer command: %s' % command)
-        results = self.find(command, r'^(Simple mixer control \'(.*)\',\d)|\s{3}(.*)\s*:\s*(.*)$')
+        self.logger.debug("Amixer command: %s" % command)
+        results = self.find(command, r"^(Simple mixer control \'(.*)\',\d)|\s{3}(.*)\s*:\s*(.*)$")
 
         entries = {}
         current_control = None
         for _, groups in results:
             # filter None values
             groups = list(filter(None, groups))
-            self.logger.trace('groups (%d): %s' % (len(groups), groups))
+            self.logger.trace("groups (%d): %s" % (len(groups), groups))
 
             if groups[0].startswith(self.SIMPLE_MIXER_CONTROL):
                 # new section found
@@ -351,17 +351,16 @@ class Alsa(AdvancedConsole):
                 }
 
         """
-        self.logger.debug('Amixer control command: %s' % command)
+        self.logger.debug("Amixer control command: %s" % command)
         results = self.find(
-            command,
-            r'(?:(iface)=(.*),)|(?:(name)=\'(.*)\')|(?:(min)=(\d))|(?:(max)=(\d))|(?:(step)=(\d))|(?:: (values)=(.*))'
+            command, r"(?:(iface)=(.*),)|(?:(name)=\'(.*)\')|(?:(min)=(\d))|(?:(max)=(\d))|(?:(step)=(\d))|(?:: (values)=(.*))"
         )
 
         values = {}
         for _, groups in results:
             # filter None values
             groups = list(filter(None, groups))
-            self.logger.trace('groups (%d): %s' % (len(groups), groups))
+            self.logger.trace("groups (%d): %s" % (len(groups), groups))
 
             values[groups[0]] = groups[1]
 
@@ -392,7 +391,7 @@ class Alsa(AdvancedConsole):
         if command == self.CSET and not isinstance(value, int) and not isinstance(value, str):
             raise InvalidParameter('Parameter "value" is invalid. Int or str awaited')
 
-        cmd = '/usr/bin/amixer %s numid=%s %s' % (command, numid, value if value is not None else '')
+        cmd = "/usr/bin/amixer %s numid=%s %s" % (command, numid, value if value is not None else "")
         self.logger.trace('amixer command: "%s"' % cmd)
 
         return self.__amixer_control_command(cmd)
@@ -421,23 +420,27 @@ class Alsa(AdvancedConsole):
             results = self.__amixer_command('/usr/bin/amixer get "%s"' % control)
         else:
             results = self.__amixer_command('/usr/bin/amixer set "%s" %s%%' % (control, volume))
-        self.logger.trace('Amixer command results: %s' % results)
+        self.logger.trace("Amixer command results: %s" % results)
         if len(results) == 0 or control not in results.keys():
-            self.logger.warning('Unable to get volume: no control "%s" found in results, maybe device is not the default card' % control)
+            self.logger.warning(
+                'Unable to get volume: no control "%s" found in results, maybe device is not the default card' % control
+            )
             return None
 
         # parse result to get volume value
         sub_results = self.find_in_string(results[control][pattern[0]], pattern[1], re.UNICODE)
-        self.logger.trace('sub_results=%s' % sub_results)
+        self.logger.trace("sub_results=%s" % sub_results)
         if len(sub_results) != 1 or len(sub_results[0]) != 2 or len(sub_results[0][1]) != 1:
-            self.logger.error('Unable to get volume: pattern "%s" seems no valid for string "%s"' % (pattern[1], results[control][pattern[0]])) # pragma: no cover
+            self.logger.error(
+                'Unable to get volume: pattern "%s" seems no valid for string "%s"' % (pattern[1], results[control][pattern[0]])
+            )  # pragma: no cover
 
         # cast value to int
         volume = None
         try:
             volume = sub_results[0][1][0]
             volume = int(volume)
-        except Exception: # pragma: no cover
+        except Exception:  # pragma: no cover
             self.logger.exception('Unable to get volume for string "%s"' % sub_results[0][1][0])
 
         return volume
@@ -458,7 +461,7 @@ class Alsa(AdvancedConsole):
         """
         # all parameters checked in __get_or_set_volume
         volume = self.__get_or_set_volume(control, pattern)
-        self.logger.debug('Volume: %s' % volume)
+        self.logger.debug("Volume: %s" % volume)
 
         return volume
 
@@ -487,7 +490,7 @@ class Alsa(AdvancedConsole):
 
         # set volume values
         volume = self.__get_or_set_volume(control, pattern, volume)
-        self.logger.debug('New volume: %s' % volume)
+        self.logger.debug("New volume: %s" % volume)
 
         return volume
 
@@ -510,19 +513,19 @@ class Alsa(AdvancedConsole):
         if path is None or len(path) == 0:
             raise MissingParameter('Parameter "path" is missing')
         if not os.path.exists(path):
-            raise InvalidParameter('Sound file doesn\'t exist (%s)' % path)
+            raise InvalidParameter("Sound file doesn't exist (%s)" % path)
 
         # play sound
         cmd = '/usr/bin/aplay "%s"' % path
         resp = self.command(cmd, timeout=timeout)
         self.logger.debug('Command "%s" resp: %s"' % (cmd, resp))
-        if self.get_last_return_code() != 0: # pragma: no cover
-            self.logger.error('Unable to play sound file "%s": %s' % (path, resp['error']))
+        if self.get_last_return_code() != 0:  # pragma: no cover
+            self.logger.error('Unable to play sound file "%s": %s' % (path, resp["error"]))
             return False
 
         return True
 
-    def record_sound(self, channels=2, rate=44100, format='S32_LE', timeout=5.0):
+    def record_sound(self, channels=2, rate=44100, format="S32_LE", timeout=5.0):
         """
         Record sound. In charge of function caller to remove properly generated file
         After timeout command is killed so use timeout to record specific duration.
@@ -556,15 +559,15 @@ class Alsa(AdvancedConsole):
             raise InvalidParameter('Parameter "format" is invalid. Please check supported value.')
 
         # record sound
-        record_path = '%s.wav' % os.path.join('/tmp', str(uuid.uuid4()))
+        record_path = "%s.wav" % os.path.join("/tmp", str(uuid.uuid4()))
         cmd = '/usr/bin/arecord -f %s -c%d -r%d "%s"' % (format, channels, rate, record_path)
         resp = self.command(cmd, timeout=timeout)
         self.logger.debug('Command "%s" resp: %s' % (cmd, resp))
 
         if self.get_last_return_code() != 0:
-            raise CommandError('Unable to record audio')
+            raise CommandError("Unable to record audio")
 
-        return record_path # pragma: no cover
+        return record_path  # pragma: no cover
 
     def save(self):
         """
@@ -576,15 +579,14 @@ class Alsa(AdvancedConsole):
         self.cleep_filesystem.enable_write()
 
         try:
-            cmd = '/usr/sbin/alsactl store'
+            cmd = "/usr/sbin/alsactl store"
             resp = self.command(cmd)
             self.logger.debug('Command "%s" resp: %s' % (cmd, resp))
             return True if self.get_last_return_code() == 0 else False
 
-        except Exception: # pragma: no cover
-            self.logger.exception('Error occured during alsa config saving:')
+        except Exception:  # pragma: no cover
+            self.logger.exception("Error occured during alsa config saving:")
             return False
 
         finally:
             self.cleep_filesystem.disable_write()
-

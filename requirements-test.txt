@@ -1,5 +1,7 @@
 -r requirements.txt
 boddle==0.2.9
-responses==0.23.3
-coverage==7.2.7
-
+responses==0.26.3
+coverage==7.10.7
+# Required by cleep-cli coretests / coretests --functional (coverage run -m pytest).
+# Do not rely on the build image having pytest preinstalled.
+pytest>=8.3,<9

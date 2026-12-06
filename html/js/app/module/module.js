@@ -1,14 +1,16 @@
+/*global angular*/
+
 /**
  * Configuration directive
  * Handle all module configuration
  */
 angular
 .module('Cleep')
-.directive('moduleDirective', ['$q', 'cleepService', '$compile', '$timeout', '$routeParams', '$ocLazyLoad', '$templateCache', '$http',
-function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templateCache, $http) {
+.directive('moduleDirective', ['$q', 'cleepService', '$compile', '$routeParams', '$templateCache', 'moduleUiState',
+function($q, cleepService, $compile, $routeParams, $templateCache, moduleUiState) {
 
-    var moduleController = ['$scope','$element', function($scope, $element) {
-        var self = this;
+    const moduleController = ['$scope','$element', function($scope, $element) {
+        const self = this;
         self.modulesPath = 'js/modules/';
         self.module = '';
         self.label = '';
@@ -22,13 +24,12 @@ function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templ
          * @param module: module name
          */
         self.__getConfigFilesToLoad = function(desc, module) {
-            // init
-            var url = self.modulesPath + module + '/';
-            var files = {
+            const url = self.modulesPath + module + '/';
+            const files = {
                 'html': [],
                 'jscss': []
             };
-            var types = ['js', 'css', 'html'];
+            const types = ['js', 'css', 'html'];
 
             // check desc config
             if( !desc || !desc.config ) {
@@ -36,13 +37,13 @@ function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templ
             }
 
             // append files by types
-            for( var j=0; j<types.length; j++ ) {
-                if( desc.config[types[j]] ) {
-                    for( var i=0; i<desc.config[types[j]].length; i++) {
-                        if( types[j]=='html' ) {
-                            files['html'].push(url + desc.config[types[j]][i]);
+            for (let j=0; j<types.length; j++) {
+                if (desc.config[types[j]]) {
+                    for (let i=0; i<desc.config[types[j]].length; i++) {
+                        if (types[j]=='html') {
+                            files['html'].push(cleepAssetUrl(url + desc.config[types[j]][i]));
                         } else {
-                            files['jscss'].push(url + desc.config[types[j]][i]);
+                            files['jscss'].push(cleepAssetUrl(url + desc.config[types[j]][i]));
                         }
                     }
                 }
@@ -56,8 +57,7 @@ function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templ
          * @param files: list of js files
          */
         self.__loadJsCssFiles = function(files) {
-            // load js files using lazy loader
-            return $ocLazyLoad.load({
+            return cleepService.lazyLoadWithRetry({
                 'cache': false,
                 'reconfig': false,
                 'rerun': false,
@@ -69,36 +69,36 @@ function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templ
          * Load html files as templates
          * @param htmlFile: list of html files
          */
-        self.__loadHtmlFiles = function(htmlFiles) {
-            // init
-            var promises = [];
-            var d = $q.defer();
+        self.__loadHtmlFiles = function(modulePath, htmlFiles) {
+            const promises = [];
+            const d = $q.defer();
 
             // fill templates promises
-            for( var i=0; i<htmlFiles.length; i++ ) {
+            for (const htmlFile of htmlFiles) {
                 // load only missing templates
-                var templateName = htmlFiles[i].substring(htmlFiles[i].lastIndexOf('/')+1);
-                promises.push($http.get(htmlFiles[i]));
+                const templateName = htmlFile.replace(modulePath, '').split('?')[0];
+                if (!$templateCache.get(templateName)) {
+                    promises.push(cleepService.httpGetWithRetry(htmlFile));
+                }
             }
 
             // and execute them
             $q.all(promises)
                 .then(function(templates) {
-                    // check if templates available
-                    if( !templates ) {
+                    if (!templates) {
+                        d.resolve();
                         return;
                     }
 
                     // cache templates
-                    for( var i=0; i<templates.length; i++ ) {
-                        var templateName = htmlFiles[i].substring(htmlFiles[i].lastIndexOf('/')+1);
-                        $templateCache.put(templateName, templates[i].data);
+                    for (const template of templates.values()) {
+                        const templateName = template.config?.url.replace(modulePath, '').split('?')[0];
+                        $templateCache.put(templateName, template.data);
                     }
+                    d.resolve();
                 }, function(err) {
                     console.error('Error occured loading html files:', err);
-                })
-                .finally(function() {
-                    d.resolve();
+                    d.reject(err);
                 });
     
             return d.promise;
@@ -114,11 +114,13 @@ function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templ
         /**
          * Init controller
          */
-        self.init = function(module)
-        {
+        self.init = function(module) {
             // save module name
             self.module = module;
-            var files;
+            const modulePath = self.modulesPath + module + '/';
+            let files;
+
+            moduleUiState.loading = true;
 
             // load module description
             cleepService.getModuleDescription(module)
@@ -126,8 +128,7 @@ function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templ
                     files = self.__getConfigFilesToLoad(desc, module);
 
                     // load html templates first
-                    return self.__loadHtmlFiles(files.html);
-
+                    return self.__loadHtmlFiles(modulePath, files.html);
                 }, function(err) {
                     self.error = true;
                     console.error('Unable to get module "' + module + '" description');
@@ -146,8 +147,8 @@ function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templ
                 })
                 .then(function() {
                     // everything is loaded successfully, inject module component
-                    var template = '<div ' + module + '-config-component=""></div>';
-                    var component = $compile(template)($scope);
+                    const template = '<div ' + module + '-config-component=""></div>';
+                    const component = $compile(template)($scope);
                     $element.append(component);
 
                     // save usefull infos
@@ -160,11 +161,14 @@ function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templ
                     if( err!=='STOPCHAIN' ) {
                         console.error('Error loading module js/css files:', err);
                     }
+                })
+                .finally(function() {
+                    moduleUiState.loading = false;
                 });
         };
     }];
 
-    var moduleLink = function(scope, element, attrs, controller) {
+    const moduleLink = function(scope, element, attrs, controller) {
         controller.init($routeParams.name);
     };
 

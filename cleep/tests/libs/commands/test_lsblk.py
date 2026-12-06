@@ -1,25 +1,56 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace('tests/', ''))
-from lsblk import Lsblk
-from cleep.libs.tests.lib import TestLib
-import unittest
 import logging
-import time
+import unittest
+from unittest.mock import Mock
+
+from cleep.libs.commands.lsblk import Lsblk
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
+
+# Realistic /bin/lsblk --list --bytes --output NAME,MAJ:MIN,TYPE,RM,SIZE,RO,MOUNTPOINT,RA,MODEL
+LSBLK_STDOUT = [
+    "mmcblk0 179:0 disk 0 15931539456 0  128 SC16G",
+    "mmcblk0p1 179:1 part 0 268435456 0 /boot 128 ",
+    "mmcblk0p2 179:2 part 0 15663054848 0 / 128 ",
+]
+
+PARTITION_KEYS = (
+    "name",
+    "major",
+    "minor",
+    "size",
+    "totalsize",
+    "percent",
+    "readonly",
+    "mountpoint",
+    "partition",
+    "removable",
+    "drivemodel",
+)
 
 
 class LsblkTests(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(level=LOG_LEVEL, format=u'%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s')
+        logging.basicConfig(
+            level=LOG_LEVEL,
+            format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s",
+        )
         self.l = Lsblk()
+        self.l.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "returncode": 0,
+                "stdout": LSBLK_STDOUT,
+                "stderr": [],
+            }
+        )
 
     def tearDown(self):
         pass
@@ -27,76 +58,62 @@ class LsblkTests(unittest.TestCase):
     def test_get_devices_infos(self):
         infos = self.l.get_devices_infos()
         logging.info(infos)
-        self.assertTrue(len(infos)>0)
-        self.assertTrue('mmcblk0' in infos)
-        self.assertTrue('mmcblk0p1' in infos['mmcblk0'])
-        self.assertTrue('mmcblk0p2' in infos['mmcblk0'])
+        self.assertTrue(len(infos) > 0)
+        self.assertTrue("mmcblk0" in infos)
+        self.assertTrue("mmcblk0p1" in infos["mmcblk0"])
+        self.assertTrue("mmcblk0p2" in infos["mmcblk0"])
 
-        self.assertTrue('name' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('major' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('minor' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('size' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('totalsize' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('percent' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('readonly' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('mountpoint' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('partition' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('removable' in infos['mmcblk0']['mmcblk0p1'])
-        self.assertTrue('drivemodel' in infos['mmcblk0']['mmcblk0p1'])
+        for key in PARTITION_KEYS:
+            self.assertTrue(key in infos["mmcblk0"]["mmcblk0p1"])
 
     def test_get_drives(self):
         infos = self.l.get_drives()
         logging.info(infos)
-        self.assertTrue(len(infos)>0)
-        self.assertTrue('mmcblk0' in infos)
+        self.assertTrue(len(infos) > 0)
+        self.assertTrue("mmcblk0" in infos)
 
-        self.assertTrue('name' in infos['mmcblk0'])
-        self.assertTrue('major' in infos['mmcblk0'])
-        self.assertTrue('minor' in infos['mmcblk0'])
-        self.assertTrue('size' in infos['mmcblk0'])
-        self.assertTrue('totalsize' in infos['mmcblk0'])
-        self.assertTrue('percent' in infos['mmcblk0'])
-        self.assertTrue('readonly' in infos['mmcblk0'])
-        self.assertTrue('mountpoint' in infos['mmcblk0'])
-        self.assertTrue('partition' in infos['mmcblk0'])
-        self.assertTrue('removable' in infos['mmcblk0'])
-        self.assertTrue('drivemodel' in infos['mmcblk0'])
+        for key in PARTITION_KEYS:
+            self.assertTrue(key in infos["mmcblk0"])
 
     def test_get_partitions(self):
         infos = self.l.get_partitions()
         logging.info(infos)
-        self.assertTrue(len(infos)>0)
-        self.assertFalse('mmcblk0' in infos)
-        self.assertTrue('mmcblk0p1' in infos)
-        self.assertTrue('mmcblk0p2' in infos)
+        self.assertTrue(len(infos) > 0)
+        self.assertFalse("mmcblk0" in infos)
+        self.assertTrue("mmcblk0p1" in infos)
+        self.assertTrue("mmcblk0p2" in infos)
 
-        self.assertTrue('name' in infos['mmcblk0p1'])
-        self.assertTrue('major' in infos['mmcblk0p1'])
-        self.assertTrue('minor' in infos['mmcblk0p1'])
-        self.assertTrue('size' in infos['mmcblk0p1'])
-        self.assertTrue('totalsize' in infos['mmcblk0p1'])
-        self.assertTrue('percent' in infos['mmcblk0p1'])
-        self.assertTrue('readonly' in infos['mmcblk0p1'])
-        self.assertTrue('mountpoint' in infos['mmcblk0p1'])
-        self.assertTrue('partition' in infos['mmcblk0p1'])
-        self.assertTrue('removable' in infos['mmcblk0p1'])
-        self.assertTrue('drivemodel' in infos['mmcblk0p1'])
+        for key in PARTITION_KEYS:
+            self.assertTrue(key in infos["mmcblk0p1"])
 
     def test_get_device_infos(self):
-        self.assertIsNotNone(self.l.get_device_infos('mmcblk0'))
-        self.assertIsNotNone(self.l.get_device_infos('mmcblk0p1'))
-        self.assertIsNotNone(self.l.get_device_infos('mmcblk0p2'))
-        self.assertIsNone(self.l.get_device_infos('mmcblk0p3'))
+        self.assertIsNotNone(self.l.get_device_infos("mmcblk0"))
+        self.assertIsNotNone(self.l.get_device_infos("mmcblk0p1"))
+        self.assertIsNotNone(self.l.get_device_infos("mmcblk0p2"))
+        self.assertIsNone(self.l.get_device_infos("mmcblk0p3"))
 
     def test_use_cache(self):
-        tick = time.time()
         self.l.get_devices_infos()
-        without_cache_duration = time.time() - tick
-        tick = time.time()
         self.l.get_devices_infos()
-        with_cache_duration = time.time() - tick
-        self.assertLess(with_cache_duration, without_cache_duration, 'Cache seems to not be used')
+        self.assertEqual(self.l.command.call_count, 1, "Cache seems to not be used")
 
-if __name__ == '__main__':
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_lsblk.py; coverage report -m -i
-    unittest.main()
+    def test_ignore_non_disk_and_orphan_partitions(self):
+        self.l.command = Mock(
+            return_value={
+                "killed": False,
+                "error": False,
+                "returncode": 0,
+                "stdout": [
+                    "loop0 7:0 loop 0 4096 1 /snap/core 128 ",
+                    "sda1 8:1 part 0 1000 0 /orphan 128 ",
+                ]
+                + LSBLK_STDOUT,
+                "stderr": [],
+            }
+        )
+
+        drives = self.l.get_drives()
+        partitions = self.l.get_partitions()
+
+        self.assertEqual(list(drives.keys()), ["mmcblk0"])
+        self.assertEqual(sorted(partitions.keys()), ["mmcblk0p1", "mmcblk0p2"])

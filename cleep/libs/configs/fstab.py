@@ -2,10 +2,11 @@
 # -*- coding: utf-8 -*-
 
 import re
-from cleep.libs.configs.config import Config
-from cleep.libs.commands.blkid import Blkid
-from cleep.libs.internals.console import Console
+
 from cleep.exception import MissingParameter
+from cleep.libs.commands.blkid import Blkid
+from cleep.libs.configs.config import Config
+from cleep.libs.internals.console import Console
 
 
 class Fstab(Config):
@@ -73,7 +74,14 @@ class Fstab(Config):
 
         """
         mountpoints = {}
-        pattern_type = r"^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(:)(.*?)$|^(UUID)(=)(.*?)$|^\/(dev)(\/)(.*?)$|^(.*?)(:)(.*?)$"
+        # PARTUUID before UUID (prefix), then /dev, then host:path / ip:path
+        pattern_type = (
+            r"^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(:)(.*?)$"
+            r"|^(PARTUUID)(=)(.*?)$"
+            r"|^(UUID)(=)(.*?)$"
+            r"|^\/(dev)(\/)(.*?)$"
+            r"|^(.*?)(:)(.*?)$"
+        )
 
         results = self.find(
             r"^(?!#)(.+?)\s+(.+?)\s+(.+?)\s+(.+?)\s+(.+?)\s+(.+?)\s*$",
@@ -93,10 +101,19 @@ class Fstab(Config):
                     sub_groups = list(filter(None, sub_groups))
 
                     if len(sub_groups) == 3:
-                        if sub_groups[0].startswith("UUID") and sub_groups[1] == "=":
-                            # uuid
+                        if sub_groups[0] == "PARTUUID" and sub_groups[1] == "=":
+                            partuuid = sub_groups[2]
+                            info = self.blkid.get_device_by_partuuid(partuuid)
+                            device = info["device"] if info else None
+                            uuid = info["uuid"] if info else partuuid
+                            mountpoint = groups[1]
+                            mounttype = groups[2]
+                            options = groups[3]
+                            local = True
+                        elif sub_groups[0] == "UUID" and sub_groups[1] == "=":
                             uuid = sub_groups[2]
-                            device = self.blkid.get_device(uuid)
+                            info = self.blkid.get_device_by_uuid(uuid)
+                            device = info["device"] if info else None
                             mountpoint = groups[1]
                             mounttype = groups[2]
                             options = groups[3]
@@ -104,14 +121,13 @@ class Fstab(Config):
                         elif sub_groups[0].startswith("dev") and sub_groups[1] == "/":
                             # device
                             device = sub_group
-                            uuid = self.blkid.get_device_by_uuid(device)
+                            info = self.blkid.get_device(device)
+                            uuid = info["uuid"] if info else None
                             mountpoint = groups[1]
                             mounttype = groups[2]
                             options = groups[3]
                             local = True
-                        elif (
-                            sub_groups[0][1].isdigit() and sub_groups[1] == ":"
-                        ) or sub_groups[1] == ":":
+                        elif (sub_groups[0][1].isdigit() and sub_groups[1] == ":") or sub_groups[1] == ":":
                             # ip or hostname
                             device = sub_group
                             uuid = None

@@ -1,17 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
-import os
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace('tests/', ''))
-from iwlist import Iwlist
-from cleep.libs.configs.wpasupplicantconf import WpaSupplicantConf
-from cleep.libs.tests.lib import TestLib
-from unittest.mock import Mock
-import unittest
 import logging
+import os
+import unittest
 from pprint import pformat
+from unittest.mock import Mock
+
+from cleep.libs.commands.iwlist import Iwlist
+from cleep.libs.configs.wpasupplicantconf import WpaSupplicantConf
 from cleep.libs.tests.common import get_log_level
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -390,80 +389,91 @@ SAMPLE = """wlan0     Scan completed :
                     Extra: Last beacon: 170ms ago
                     """
 
+
 class IwlistTests(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(level=LOG_LEVEL, format=u'%(asctime)s %(name)s %(levelname)s : %(message)s')
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
         self.i = Iwlist()
 
     def tearDown(self):
         pass
 
     def test_get_networks(self):
-        self.i.command = Mock(return_value={
-            'returncode': 0,
-            'error': False,
-            'killed': False,
-            'stderr': [],
-            'stdout': SAMPLE.split('\n'),
-        })
+        self.i.command = Mock(
+            return_value={
+                "returncode": 0,
+                "error": False,
+                "killed": False,
+                "stderr": [],
+                "stdout": SAMPLE.split("\n"),
+            }
+        )
         self.i.get_last_return_code = Mock(return_value=0)
 
-        networks = self.i.get_networks('wlan0')
+        networks = self.i.get_networks("wlan0")
         logging.debug(pformat(networks))
 
         self.assertGreaterEqual(len(networks), 1)
         for network in networks:
             net = networks[network]
-            self.assertTrue('interface' in net)
-            self.assertTrue('network' in net)
-            self.assertTrue('encryption' in net)
-            self.assertTrue('signallevel' in net)
-            self.assertTrue('encryption' in net)
-            self.assertTrue('frequencies' in net)
+            self.assertTrue("interface" in net)
+            self.assertTrue("network" in net)
+            self.assertTrue("encryption" in net)
+            self.assertTrue("signallevel" in net)
+            self.assertTrue("encryption" in net)
+            self.assertTrue("frequencies" in net)
 
-            self.assertTrue(len(net['interface'])>0)
-            self.assertTrue(len(net['network'])>0)
-            self.assertTrue(isinstance(net['signallevel'], int))
-            self.assertTrue(net['encryption'] in (WpaSupplicantConf.ENCRYPTION_TYPE_WPA, WpaSupplicantConf.ENCRYPTION_TYPE_WPA2, WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED, WpaSupplicantConf.ENCRYPTION_TYPE_WEP, WpaSupplicantConf.ENCRYPTION_TYPE_UNKNOWN))
-            self.assertTrue(all(x in (self.i.FREQ_2_4GHZ, self.i.FREQ_5GHZ) for x in net['frequencies']))
-            self.assertGreaterEqual(len(net['frequencies']), 1)
+            self.assertTrue(len(net["interface"]) > 0)
+            self.assertTrue(len(net["network"]) > 0)
+            self.assertTrue(isinstance(net["signallevel"], int))
+            self.assertTrue(
+                net["encryption"]
+                in (
+                    WpaSupplicantConf.ENCRYPTION_TYPE_WPA,
+                    WpaSupplicantConf.ENCRYPTION_TYPE_WPA2,
+                    WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED,
+                    WpaSupplicantConf.ENCRYPTION_TYPE_WEP,
+                    WpaSupplicantConf.ENCRYPTION_TYPE_UNKNOWN,
+                )
+            )
+            self.assertTrue(all(x in (self.i.FREQ_2_4GHZ, self.i.FREQ_5GHZ) for x in net["frequencies"]))
+            self.assertGreaterEqual(len(net["frequencies"]), 1)
 
     def test_get_networks_failed(self):
-        self.i.command = Mock(return_value={
-            'returncode': 1,
-            'error': False,
-            'killed': False,
-            'stderr': [],
-            'stdout': SAMPLE.split('\n'),
-        })
+        self.i.command = Mock(
+            return_value={
+                "returncode": 1,
+                "error": False,
+                "killed": False,
+                "stderr": [],
+                "stdout": SAMPLE.split("\n"),
+            }
+        )
         self.i.get_last_return_code = Mock(return_value=1)
 
-        networks = self.i.get_networks('wlan0')
+        networks = self.i.get_networks("wlan0")
         logging.debug(pformat(networks))
 
-        self.assertEqual(len(networks), 0, 'Networks list should be empty')
+        self.assertEqual(len(networks), 0, "Networks list should be empty")
 
     def test_get_network_cache(self):
-        self.i.command = Mock(return_value={
-            'returncode': 0,
-            'error': False,
-            'killed': False,
-            'stderr': [],
-            'stdout': SAMPLE.split('\n'),
-        })
+        self.i.command = Mock(
+            return_value={
+                "returncode": 0,
+                "error": False,
+                "killed": False,
+                "stderr": [],
+                "stdout": SAMPLE.split("\n"),
+            }
+        )
         self.i.get_last_return_code = Mock(return_value=0)
 
-        self.i.get_networks('wlan0')
-        self.i.get_networks('wlan0')
+        self.i.get_networks("wlan0")
+        self.i.get_networks("wlan0")
 
         self.assertEqual(self.i.command.call_count, 1)
 
-
     def test_has_error(self):
         self.assertTrue(isinstance(self.i.has_error(), bool))
-
-if __name__ == '__main__':
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_iwlist.py; coverage report -m -i
-    unittest.main()

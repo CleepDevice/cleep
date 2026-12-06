@@ -1,22 +1,20 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.tests.lib import TestLib
-import os
-import sys
-sys.path.append(os.path.abspath(os.path.dirname(__file__)).replace("tests/", ""))
-from cleepconf import CleepConf
-from cleep.libs.internals.cleepfilesystem import CleepFilesystem
-from cleep.libs.internals.download import Download
-from cleep.exception import MissingParameter, InvalidParameter, CommandError
-import unittest
-import logging
-from pprint import pprint
 import io
-from unittest.mock import Mock
+import logging
+import os
+import unittest
 from configparser import ConfigParser
+from pprint import pprint
+from unittest.mock import ANY, Mock, patch
+from uuid import UUID
+
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
+from cleep.libs.configs.cleepconf import CleepConf
+from cleep.libs.internals.cleepfilesystem import CleepFilesystem
 from cleep.libs.tests.common import get_log_level
-from unittest.mock import ANY
+from cleep.libs.tests.lib import TestLib
 
 LOG_LEVEL = get_log_level()
 
@@ -27,9 +25,7 @@ class CleepConfTests(unittest.TestCase):
 
     def setUp(self):
         TestLib()
-        logging.basicConfig(
-            level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s"
-        )
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s %(levelname)s : %(message)s")
 
         self.fs = CleepFilesystem()
         self.fs.enable_write()
@@ -41,6 +37,7 @@ class CleepConfTests(unittest.TestCase):
         conf.add_section("general")
         conf.set("general", "modules", str([]))
         conf.set("general", "updated", str([]))
+        conf.set("general", "uuid", "11111111-2222-3333-4444-555555555555")
         conf.add_section("rpc")
         conf.set("rpc", "rpc_host", "0.0.0.0")
         conf.set("rpc", "rpc_port", "80")
@@ -189,10 +186,13 @@ class CleepConfTests(unittest.TestCase):
     def test_get_auth(self):
         auth = self.rc.get_auth()
 
-        self.assertDictEqual(auth, {
-            "enabled": True,
-            "accounts": ["test"],
-        })
+        self.assertDictEqual(
+            auth,
+            {
+                "enabled": True,
+                "accounts": ["test"],
+            },
+        )
 
     def test_add_auth_account(self):
         self.rc.add_auth_account("cleep", "cleep")
@@ -236,6 +236,50 @@ class CleepConfTests(unittest.TestCase):
 
         self.assertTrue(result)
 
-if __name__ == "__main__":
-    # coverage run --omit="*/lib/python*/*","*test_*.py" --concurrency=thread test_cleepconf.py; coverage report -m -i
-    unittest.main()
+    def test_get_device_uuid(self):
+        self.assertEqual(self.rc.get_device_uuid(), "11111111-2222-3333-4444-555555555555")
+
+    def test_check_generates_device_uuid_when_missing(self):
+        conf = ConfigParser()
+        conf.read(self.FILE_NAME)
+        conf.remove_option("general", "uuid")
+        with open(self.FILE_NAME, "w") as fp:
+            conf.write(fp)
+
+        self.assertTrue(self.rc.check())
+        device_uuid = self.rc.get_device_uuid()
+        self.assertIsNotNone(device_uuid)
+        UUID(device_uuid)
+
+    def test_normalize_uuid(self):
+        normalize = CleepConf._CleepConf__normalize_uuid
+
+        self.assertIsNone(normalize(None))
+        self.assertIsNone(normalize("   "))
+        self.assertIsNone(normalize("None"))
+        self.assertIsNone(normalize("null"))
+        self.assertIsNone(normalize("(None)"))
+        self.assertEqual(normalize("'abc'"), "abc")
+        self.assertEqual(normalize(" 11111111-2222 "), "11111111-2222")
+
+    def test_get_device_uuid_generates_general_section_when_missing(self):
+        conf = ConfigParser()
+        conf.read(self.FILE_NAME)
+        conf.remove_section("general")
+        with open(self.FILE_NAME, "w") as fp:
+            conf.write(fp)
+
+        device_uuid = self.rc.get_device_uuid()
+
+        self.assertIsNotNone(device_uuid)
+        UUID(device_uuid)
+
+    def test_get_device_uuid_missing_option(self):
+        conf = ConfigParser()
+        conf.read(self.FILE_NAME)
+        conf.remove_option("general", "uuid")
+        with open(self.FILE_NAME, "w") as fp:
+            conf.write(fp)
+
+        with patch.object(self.rc, "_CleepConf__ensure_device_uuid", return_value=False):
+            self.assertIsNone(self.rc.get_device_uuid())

@@ -1,25 +1,29 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import binascii
 import base64
+import binascii
 import copy
 import io
-import os
 import logging
-import sys
-import subprocess
+import os
 import platform
 import re
+import subprocess
+import sys
+
 from passlib.utils import pbkdf2
-from cleep.libs.internals import __all__ as internals_libs
-from cleep.libs.drivers import __all__ as drivers_libs
-from cleep.libs.configs import __all__ as configs_libs
+
 from cleep.libs.commands import __all__ as commands_libs
+from cleep.libs.configs import __all__ as configs_libs
+from cleep.libs.drivers import __all__ as drivers_libs
+from cleep.libs.internals import __all__ as internals_libs
 
 COMPAT_PATTERN = r"(.*?)([>|=|<]+)(\d+\.\d+\.\d+),*"
 
-# from https://elinux.org/RPi_HardwareHistory
+# from https://elinux.org/RPi_HardwareHistory => obsolete
+# models from https://github.com/raspberrypi/documentation/blob/develop/documentation/asciidoc/computers/raspberry-pi/revision-codes.adoc#new-style-revision-codes-in-use
+# details from https://www.raspberrypi.com/documentation/computers/raspberry-pi.html
 RASPBERRY_PI_REVISIONS = {
     "unknown": {
         "date": "?",
@@ -63,7 +67,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "256 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony",
     },
     "0005": {
         "date": "Q4 2012",
@@ -74,7 +78,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "256 MB",
-        "notes": "(Mfg by Qisda)",
+        "notes": "Mfg Qisda",
     },
     "0006": {
         "date": "Q4 2012",
@@ -85,7 +89,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "256 MB",
-        "notes": "(Mfg by Egoman)",
+        "notes": "Mfg Egoman",
     },
     "0007": {
         "date": "Q1 2013",
@@ -96,7 +100,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "256 MB",
-        "notes": "(Mfg by Egoman)",
+        "notes": "Mfg Egoman",
     },
     "0008": {
         "date": "Q1 2013",
@@ -107,7 +111,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "256 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony",
     },
     "0009": {
         "date": "Q1 2013",
@@ -118,7 +122,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "256 MB",
-        "notes": "(Mfg by Qisda)",
+        "notes": "Mfg Qisda",
     },
     "000d": {
         "date": "Q4 2012",
@@ -129,7 +133,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "512 MB",
-        "notes": "(Mfg by Egoman)",
+        "notes": "Mfg Egoman",
     },
     "000e": {
         "date": "Q4 2012",
@@ -140,7 +144,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony",
     },
     "000f": {
         "date": "Q4 2012",
@@ -151,7 +155,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 26,
         "memory": "512 MB",
-        "notes": "(Mfg by Qisda)",
+        "notes": "Mfg Qisda",
     },
     "0010": {
         "date": "Q3 2014",
@@ -162,7 +166,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony",
     },
     "0011": {
         "date": "Q2 2014",
@@ -173,7 +177,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 0,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony",
     },
     "0012": {
         "date": "Q4 2014",
@@ -184,7 +188,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 40,
         "memory": "256 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony",
     },
     "0013": {
         "date": "Q1 2015",
@@ -195,7 +199,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Embest)",
+        "notes": "Mfg Embest",
     },
     "0014": {
         "date": "Q2 2014",
@@ -206,7 +210,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 0,
         "memory": "512 MB",
-        "notes": "(Mfg by Embest)",
+        "notes": "Mfg Embest",
     },
     "0015": {
         "date": "?",
@@ -217,52 +221,9 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 40,
         "memory": "256 MB/512 MB",
-        "notes": "(Mfg by Embest)",
+        "notes": "Mfg Embest",
     },
-    "a01040": {
-        "date": "Unknown",
-        "model": "2 Model B",
-        "pcbrevision": "1.0",
-        "ethernet": True,
-        "wireless": False,
-        "audio": True,
-        "gpiopins": 40,
-        "memory": "1 GB",
-        "notes": "(Mfg by Sony)",
-    },
-    "a01041": {
-        "date": "Q1 2015",
-        "model": "2 Model B",
-        "pcbrevision": "1.1",
-        "ethernet": True,
-        "wireless": False,
-        "audio": True,
-        "gpiopins": 40,
-        "memory": "1 GB",
-        "notes": "(Mfg by Sony)",
-    },
-    "a21041": {
-        "date": "Q1 2015",
-        "model": "2 Model B",
-        "pcbrevision": "1.1",
-        "ethernet": True,
-        "wireless": False,
-        "audio": True,
-        "gpiopins": 40,
-        "memory": "1 GB",
-        "notes": "(Mfg by Embest)",
-    },
-    "a22042": {
-        "date": "Q3 2016",
-        "model": "2 Model B (with BCM2837)",
-        "pcbrevision": "1.2",
-        "ethernet": True,
-        "wireless": False,
-        "audio": True,
-        "gpiopins": 40,
-        "memory": "1 GB",
-        "notes": "(Mfg by Embest)",
-    },
+    # A+
     "900021": {
         "date": "Q3 2016",
         "model": "A+",
@@ -272,8 +233,9 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony",
     },
+    # B+
     "900032": {
         "date": "Q2 2016?",
         "model": "B+",
@@ -283,8 +245,133 @@ RASPBERRY_PI_REVISIONS = {
         "audio": True,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony",
     },
+    # 2B
+    "a01040": {
+        "date": "Unknown",
+        "model": "2B",
+        "pcbrevision": "1.0",
+        "ethernet": True,
+        "wireless": False,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Sony",
+    },
+    "a01041": {
+        "date": "Q1 2015",
+        "model": "2B",
+        "pcbrevision": "1.1",
+        "ethernet": True,
+        "wireless": False,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Sony",
+    },
+    "a21041": {
+        "date": "Q1 2015",
+        "model": "2B",
+        "pcbrevision": "1.1",
+        "ethernet": True,
+        "wireless": False,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Embest",
+    },
+    "a02042": {
+        "date": "Q3 2016",
+        "model": "2B (with BCM2837)",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": False,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "a22042": {
+        "date": "Q3 2016",
+        "model": "2B (with BCM2837)",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": False,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Embest",
+    },
+    # CM1
+    "900061": {
+        "date": "",
+        "model": "CM1",
+        "pcbrevision": "1.1",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "512 Mo",
+        "notes": "Mfg Sony UK",
+    },
+    # 3B
+    "a02082": {
+        "date": "Q1 2016",
+        "model": "3B",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "a22082": {
+        "date": "Q1 2016",
+        "model": "3B",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Embest",
+    },
+    "a32082": {
+        "date": "Q4 2016",
+        "model": "3B",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Sony Japan",
+    },
+    "a52082": {
+        "date": "",
+        "model": "3B",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Stadium",
+    },
+    "a22083": {
+        "date": "",
+        "model": "3B",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Embest",
+    },
+    # Zero
     "900092": {
         "date": "Q4 2015",
         "model": "Zero",
@@ -294,7 +381,18 @@ RASPBERRY_PI_REVISIONS = {
         "audio": False,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony UK",
+    },
+    "920092": {
+        "date": "Q4 2015",
+        "model": "Zero",
+        "pcbrevision": "1.2",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 40,
+        "memory": "512 MB",
+        "notes": "Mfg Embest",
     },
     "900093": {
         "date": "Q2 2016",
@@ -305,7 +403,7 @@ RASPBERRY_PI_REVISIONS = {
         "audio": False,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony UK",
     },
     "920093": {
         "date": "Q4 2016?",
@@ -316,8 +414,32 @@ RASPBERRY_PI_REVISIONS = {
         "audio": False,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Embest)",
+        "notes": "Mfg Embest",
     },
+    # CM3
+    "a020a0": {
+        "date": "Q1 2017",
+        "model": "CM3 (and CM3 Lite)",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "1 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "a220a0": {
+        "date": "",
+        "model": "CM3 (and CM3 Lite)",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "1 GB",
+        "notes": "Mfg Embest",
+    },
+    # Zero W
     "9000c1": {
         "date": "Q1 2017",
         "model": "Zero W",
@@ -327,106 +449,458 @@ RASPBERRY_PI_REVISIONS = {
         "audio": False,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony UK",
     },
-    "a02082": {
-        "date": "Q1 2016",
-        "model": "3 Model B",
-        "pcbrevision": "1.2",
-        "ethernet": True,
-        "wireless": True,
-        "audio": True,
-        "gpiopins": 40,
-        "memory": "1 GB",
-        "notes": "(Mfg by Sony)",
-    },
-    "a020a0": {
-        "date": "Q1 2017",
-        "model": "Compute Module 3 (and CM3 Lite)",
-        "pcbrevision": "1.0",
-        "ethernet": False,
-        "wireless": False,
-        "audio": True,
-        "gpiopins": 0,
-        "memory": "1 GB",
-        "notes": "(Mfg by Sony)",
-    },
-    "a22082": {
-        "date": "Q1 2016",
-        "model": "3 Model B",
-        "pcbrevision": "1.2",
-        "ethernet": True,
-        "wireless": True,
-        "audio": True,
-        "gpiopins": 40,
-        "memory": "1 GB",
-        "notes": "(Mfg by Embest)",
-    },
-    "a32082": {
-        "date": "Q4 2016",
-        "model": "3 Model B",
-        "pcbrevision": "1.2",
-        "ethernet": True,
-        "wireless": True,
-        "audio": True,
-        "gpiopins": 40,
-        "memory": "1 GB",
-        "notes": "(Mfg by Sony Japan)",
-    },
+    # 3B+
     "a020d3": {
         "date": "Q1 2018",
-        "model": "3 Model B+",
+        "model": "3B+",
         "pcbrevision": "1.3",
         "ethernet": True,
         "wireless": True,
         "audio": True,
         "gpiopins": 40,
         "memory": "1 GB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony UK",
     },
+    "a020d4": {
+        "date": "",
+        "model": "3B+",
+        "pcbrevision": "1.4",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Sony UK",
+    },
+    # 3A+
     "9020e0": {
         "date": "Q4 2018",
-        "model": "3 Model A+",
+        "model": "3A+",
         "pcbrevision": "1.0",
         "ethernet": False,
         "wireless": True,
         "audio": True,
         "gpiopins": 40,
         "memory": "512 MB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony UK",
     },
+    "9020e1": {
+        "date": "",
+        "model": "3A+",
+        "pcbrevision": "1.1",
+        "ethernet": False,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "512 MB",
+        "notes": "Mfg Sony UK",
+    },
+    # CM3+
+    "a02100": {
+        "date": "",
+        "model": "CM3+",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "1 GB",
+        "notes": "Mfg Sony UK",
+    },
+    # 4B
     "a03111": {
         "date": "Q2 2019",
-        "model": "4 Model B",
+        "model": "4B",
         "pcbrevision": "1.1",
         "ethernet": True,
         "wireless": True,
         "audio": True,
         "gpiopins": 40,
         "memory": "1 GB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony UK",
     },
     "b03111": {
         "date": "Q2 2019",
-        "model": "4 Model B",
+        "model": "4B",
         "pcbrevision": "1.1",
         "ethernet": True,
         "wireless": True,
         "audio": True,
         "gpiopins": 40,
         "memory": "2 GB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony UK",
     },
     "c03111": {
         "date": "Q2 2019",
-        "model": "4 Model B",
+        "model": "4B",
         "pcbrevision": "1.1",
         "ethernet": True,
         "wireless": True,
         "audio": True,
         "gpiopins": 40,
         "memory": "4 GB",
-        "notes": "(Mfg by Sony)",
+        "notes": "Mfg Sony UK",
+    },
+    "b03112": {
+        "date": "",
+        "model": "4B",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "2 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "c03112": {
+        "date": "",
+        "model": "4B",
+        "pcbrevision": "1.2",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "b03114": {
+        "date": "",
+        "model": "4B",
+        "pcbrevision": "1.4",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "2 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "c03114": {
+        "date": "",
+        "model": "4B",
+        "pcbrevision": "1.4",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "d03114": {
+        "date": "",
+        "model": "4B",
+        "pcbrevision": "1.4",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "8 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "b03115": {
+        "date": "",
+        "model": "4B",
+        "pcbrevision": "1.5",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "2 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "c03115": {
+        "date": "",
+        "model": "4B",
+        "pcbrevision": "1.5",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "d03115": {
+        "date": "",
+        "model": "4B",
+        "pcbrevision": "1.5",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "8 GB",
+        "notes": "Mfg Sony UK",
+    },
+    # Zero 2W
+    "902120": {
+        "date": "",
+        "model": "Zero 2W",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": True,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "512 MB",
+        "notes": "Mfg Sony UK",
+    },
+    # 400
+    "c03130": {
+        "date": "",
+        "model": "400",
+        "pcbrevision": "1.0",
+        "ethernet": True,
+        "wireless": True,
+        "audio": False,
+        "gpiopins": 40,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    # CM4
+    "a03140": {
+        "date": "",
+        "model": "CM4",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "1 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "b03140": {
+        "date": "",
+        "model": "CM4",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "2GB",
+        "notes": "Mfg Sony UK",
+    },
+    "c03140": {
+        "date": "",
+        "model": "CM4",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "d03140": {
+        "date": "",
+        "model": "CM4",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "8 GB",
+        "notes": "Mfg Sony UK",
+    },
+    # 5
+    "b04170": {
+        "date": "",
+        "model": "5",
+        "pcbrevision": "1.0",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "2 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "c04170": {
+        "date": "",
+        "model": "5",
+        "pcbrevision": "1.0",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "d04170": {
+        "date": "",
+        "model": "5",
+        "pcbrevision": "1.0",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "8 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "a04171": {
+        "date": "",
+        "model": "5",
+        "pcbrevision": "1.1",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "1 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "b04171": {
+        "date": "",
+        "model": "5",
+        "pcbrevision": "1.1",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "2 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "c04171": {
+        "date": "",
+        "model": "5",
+        "pcbrevision": "1.1",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "d04171": {
+        "date": "",
+        "model": "5",
+        "pcbrevision": "1.1",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "8 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "e04171": {
+        "date": "",
+        "model": "5",
+        "pcbrevision": "1.1",
+        "ethernet": True,
+        "wireless": True,
+        "audio": True,
+        "gpiopins": 40,
+        "memory": "16 GB",
+        "notes": "Mfg Sony UK",
+    },
+    # CM5
+    "b04180": {
+        "date": "",
+        "model": "CM5",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "2 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "c04180": {
+        "date": "",
+        "model": "CM5",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "d04180": {
+        "date": "",
+        "model": "CM5",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "8 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "e04180": {
+        "date": "",
+        "model": "CM5",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "16 GB",
+        "notes": "Mfg Sony UK",
+    },
+    # 500 / 500+
+    "d04190": {
+        "date": "",
+        "model": "500",
+        "pcbrevision": "1.0",
+        "ethernet": True,
+        "wireless": True,
+        "audio": False,
+        "gpiopins": 40,
+        "memory": "8 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "e04190": {
+        "date": "",
+        "model": "500+",
+        "pcbrevision": "1.0",
+        "ethernet": True,
+        "wireless": True,
+        "audio": False,
+        "gpiopins": 40,
+        "memory": "16 GB",
+        "notes": "Mfg Sony UK",
+    },
+    # CM5 Lite
+    "b041a0": {
+        "date": "",
+        "model": "CM5 Lite",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "2 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "c041a0": {
+        "date": "",
+        "model": "CM5 Lite",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "4 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "d041a0": {
+        "date": "",
+        "model": "CM5 Lite",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "8 GB",
+        "notes": "Mfg Sony UK",
+    },
+    "e041a0": {
+        "date": "",
+        "model": "CM5 Lite",
+        "pcbrevision": "1.0",
+        "ethernet": False,
+        "wireless": False,
+        "audio": False,
+        "gpiopins": 0,
+        "memory": "16 GB",
+        "notes": "Mfg Sony UK",
     },
 }
 
@@ -465,9 +939,7 @@ def raspberry_pi_infos():
     revision = proc.communicate()[0].decode("utf-8").replace("\n", "")
     logging.trace("Raspberrypi revision=%s" % revision)
     infos = (
-        RASPBERRY_PI_REVISIONS[revision]
-        if revision and revision in RASPBERRY_PI_REVISIONS
-        else RASPBERRY_PI_REVISIONS["unknown"]
+        RASPBERRY_PI_REVISIONS[revision] if revision and revision in RASPBERRY_PI_REVISIONS else RASPBERRY_PI_REVISIONS["unknown"]
     )
     infos["revision"] = revision
 
@@ -512,9 +984,7 @@ def install_unhandled_exception_handler(crash_report):  # pragma: no cover (can 
             return
         if crash_report:
             crash_report.report_exception()
-        logging.error(
-            "Uncaught exception", exc_info=(exc_type, exc_value, exc_traceback)
-        )
+        logging.error("Uncaught exception", exc_info=(exc_type, exc_value, exc_traceback))
 
     sys.excepthook = handle_exception
 
@@ -742,15 +1212,11 @@ def compare_versions(old_version, new_version, strict=True):
     # check versions
     old_vers = tuple(map(int, (old_version.split("."))))
     if len(old_vers) != 3:
-        raise Exception(
-            'Invalid version "%s" format, only 3 digits format allowed' % old_version
-        )
+        raise Exception('Invalid version "%s" format, only 3 digits format allowed' % old_version)
 
     new_vers = tuple(map(int, (new_version.split("."))))
     if len(new_vers) != 3:
-        raise Exception(
-            'Invalid version "%s" format, only 3 digits format allowed' % new_version
-        )
+        raise Exception('Invalid version "%s" format, only 3 digits format allowed' % new_version)
 
     # compare version
     if (strict and old_vers < new_vers) or (not strict and old_vers <= new_vers):
@@ -781,7 +1247,7 @@ def compare_compat_string(compat_str, current_versions):
         return True
 
     for compat in compats:
-        (module, operator, version) = compat
+        module, operator, version = compat
 
         if module not in current_versions:
             # nothing to compare, consider this is an error
@@ -799,6 +1265,171 @@ def compare_compat_string(compat_str, current_versions):
             return False
 
     # all versions match compat string
+    return True
+
+
+RPI_REVISION_ENCODING_LEGACY = "legacy"
+RPI_REVISION_ENCODING_BITFIELD = "bitfield"
+RPI_REVISION_ENCODINGS = frozenset({RPI_REVISION_ENCODING_LEGACY, RPI_REVISION_ENCODING_BITFIELD})
+
+
+def _normalize_revision_id(raw):
+    """
+    Normalize a revision id / board_requires token (lowercase, optional ``0x`` prefix).
+
+    Do not use ``str.lstrip('0x')``: that strips any leading ``0``/``x`` chars.
+    """
+    value = str(raw).strip().lower()
+    if value.startswith("0x"):
+        value = value[2:]
+    return value
+
+
+def get_rpi_revision_encoding(revision=None):
+    """
+    Return Raspberry Pi revision-code encoding family.
+
+    ``legacy`` = old-style 4-hex codes (Pi 1 / early boards).
+    ``bitfield`` = new-style codes with bit 23 set (Pi 2 onwards).
+
+    Args:
+        revision (str|None): hex revision from ``/proc/cpuinfo``. If None, read
+            the running board via ``raspberry_pi_infos()``.
+
+    Returns:
+        str|None: ``legacy``, ``bitfield``, or None if revision is missing/invalid
+        or the host is not a Raspberry Pi.
+    """
+    if revision is None:
+        try:
+            revision = raspberry_pi_infos().get("revision")
+        except Exception:
+            return None
+    if not revision or revision == "unknown":
+        return None
+    try:
+        value = int(_normalize_revision_id(revision), 16)
+    except (TypeError, ValueError):
+        return None
+    if value & (1 << 23):
+        return RPI_REVISION_ENCODING_BITFIELD
+    return RPI_REVISION_ENCODING_LEGACY
+
+
+def build_board_requires(include=None, exclude=None):
+    """
+    Build a ``board_requires`` list for module.json / market metadata.
+
+    Exactly one of include/exclude may be non-empty. Exclude ids are prefixed
+    with ``!``.
+
+    Args:
+        include (list|None): whitelist of ``RASPBERRY_PI_REVISIONS`` keys
+        exclude (list|None): blacklist of ``RASPBERRY_PI_REVISIONS`` keys
+
+    Returns:
+        list: board_requires entries (possibly empty)
+
+    Raises:
+        ValueError: if both include and exclude are non-empty, or an id is invalid
+    """
+    include = list(include or [])
+    exclude = list(exclude or [])
+    if include and exclude:
+        raise ValueError("MODULE_BOARD_INCLUDE and MODULE_BOARD_EXCLUDE are mutually exclusive")
+
+    valid_ids = set(RASPBERRY_PI_REVISIONS.keys()) - {"unknown"}
+
+    def _normalize(ids, label):
+        out = []
+        for raw in ids:
+            if not isinstance(raw, str) or not raw.strip():
+                raise ValueError("Invalid %s entry: %s" % (label, raw))
+            board_id = _normalize_revision_id(raw)
+            if board_id.startswith("!"):
+                raise ValueError('%s entries must not use "!"; use MODULE_BOARD_EXCLUDE' % label)
+            if board_id not in valid_ids:
+                raise ValueError('Unknown Raspberry Pi revision "%s" in %s' % (board_id, label))
+            out.append(board_id)
+        return out
+
+    if include:
+        return _normalize(include, "MODULE_BOARD_INCLUDE")
+    if exclude:
+        return ["!%s" % board_id for board_id in _normalize(exclude, "MODULE_BOARD_EXCLUDE")]
+    return []
+
+
+def match_board_requires(board_requires, revision):
+    """
+    Return True if the running board revision satisfies ``board_requires``.
+
+    Empty/missing ``board_requires`` always matches. Include-only lists whitelist;
+    exclude-only lists (``!id``) blacklist. Mixing both in one list returns False.
+
+    Args:
+        board_requires (list|None): market/module board constraint
+        revision (str|None): current board revision hex
+
+    Returns:
+        bool: True if compatible
+    """
+    if not board_requires:
+        return True
+    if not revision or revision == "unknown":
+        return False
+
+    rev = _normalize_revision_id(revision)
+    includes = []
+    excludes = []
+    for entry in board_requires:
+        if not isinstance(entry, str) or not entry.strip():
+            return False
+        item = _normalize_revision_id(entry)
+        if item.startswith("!"):
+            excludes.append(item[1:])
+        else:
+            includes.append(item)
+
+    if includes and excludes:
+        return False
+    if includes:
+        return rev in includes
+    if excludes:
+        return rev not in excludes
+    return True
+
+
+def match_install_requires(requires, context):
+    """
+    Evaluate a declarative install-entry ``requires`` object against device context.
+
+    Args:
+        requires (dict|None): e.g. ``{"rpi_revision_encoding": "bitfield"}``
+        context (dict): device facts, must contain keys referenced by requires
+
+    Returns:
+        bool: True if all conditions match
+
+    Raises:
+        ValueError: unknown require key or invalid value
+    """
+    if not requires:
+        return True
+    if not isinstance(requires, dict):
+        raise ValueError("requires must be an object")
+
+    for key, expected in requires.items():
+        if key == "rpi_revision_encoding":
+            if expected not in RPI_REVISION_ENCODINGS:
+                raise ValueError(
+                    'Invalid rpi_revision_encoding "%s" (allowed: %s)' % (expected, ", ".join(sorted(RPI_REVISION_ENCODINGS)))
+                )
+            actual = context.get("rpi_revision_encoding")
+            if actual is None or actual != expected:
+                return False
+            continue
+        raise ValueError('Unknown install requires key "%s"' % key)
     return True
 
 

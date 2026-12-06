@@ -1,0 +1,5 @@
+# <file system> <mount point>   <type>  <options>       <dump>  <pass>
+UUID=b8e3f3c7-6324-4f58-8009-eace60bda876 /               ext4    discard,noatime,errors=remount-ro 0       1
+UUID=79b36e19-a291-4682-a153-545b956a0607 /home           ext4    discard,noatime,defaults         0       2
+/dev/sdb1       /media/usb0     auto    rw,user,noauto  0       0
+192.168.1.1:/data/test       /media/test       nfs     soft,rw,nfsvers=3 0   0

@@ -1,10 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.internals.console import Console
+import logging
 import re
 import time
-import logging
+
+from cleep.libs.internals.console import Console
+
 
 class Modprobe(Console):
     """
@@ -17,7 +19,7 @@ class Modprobe(Console):
         """
         Console.__init__(self)
 
-        #members
+        # members
         self.logger = logging.getLogger(self.__class__.__name__)
 
     def load_module(self, module):
@@ -30,12 +32,12 @@ class Modprobe(Console):
         Returns:
             bool: True if module loaded successfully
         """
-        cmd = u'/sbin/modprobe "%s"' % module.replace(u'-', u'_')
-        self.logger.trace('Cmd: %s' % cmd)
+        cmd = '/sbin/modprobe "%s"' % module.replace("-", "_")
+        self.logger.trace("Cmd: %s" % cmd)
         resp = self.command(cmd)
         self.logger.trace('Cmd "%s" resp: %s' % (cmd, resp))
 
-        return True if self.get_last_return_code()==0 else False
+        return True if self.get_last_return_code() == 0 else False
 
     def unload_module(self, module):
         """
@@ -47,9 +49,8 @@ class Modprobe(Console):
         Returns:
             bool: True if module unloaded successfully
         """
-        cmd = u'/sbin/modprobe --remove "%s"' % module.replace(u'-', u'_')
+        cmd = '/sbin/modprobe --remove "%s"' % module.replace("-", "_")
         resp = self.command(cmd)
         self.logger.trace('Cmd "%s" resp: %s' % (cmd, resp))
 
-        return True if self.get_last_return_code()==0 else False
-
+        return True if self.get_last_return_code() == 0 else False

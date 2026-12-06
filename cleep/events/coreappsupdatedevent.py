@@ -3,12 +3,13 @@
 
 from cleep.libs.internals.event import Event
 
+
 class CoreAppsUpdatedEvent(Event):
     """
     Core.apps.updated event
     """
 
-    EVENT_NAME = 'core.apps.updated'
+    EVENT_NAME = "core.apps.updated"
     EVENT_PROPAGATE = False
     EVENT_PARAMS = []
 
@@ -20,4 +21,3 @@ class CoreAppsUpdatedEvent(Event):
             params (dict): event parameters
         """
         Event.__init__(self, params)
-

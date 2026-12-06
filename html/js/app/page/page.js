@@ -1,15 +1,20 @@
-/**
- * Page directive
- * Handle module extra pages
- */
-var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams, $ocLazyLoad, $templateCache, $http) {
+/*global angular*/
 
-    var pageController = ['$scope','$element', function($scope, $element) {
-        var self = this;
+angular
+.module('Cleep')
+.directive('pageDirective', ['$q', 'cleepService', '$compile', '$routeParams', '$templateCache', 'moduleUiState',
+function($q, cleepService, $compile, $routeParams, $templateCache, moduleUiState) {
+
+    const pageController = ['$scope','$element', function($scope, $element) {
+        const self = this;
         self.modulesPath = 'js/modules/';
         self.module = '';
         self.page = '';
         self.error = false;
+        // Default pages chrome (Back to <module>). Hidden only for authorized core pages.
+        self.showDefaultToolbar = true;
+        // True when desc marks pages.<name>.core but the app is not a CORE_MODULES app
+        self.corePageUnauthorized = false;
         // custom settings that page can update
         self.title = null;
         self.tools = []; // must contains item with { label:string, click:function, icon:mdi icon string }
@@ -45,13 +50,12 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
          * @param page: page name
          */
         self.__getPageFilesToLoad = function(desc, module, page) {
-            // init
-            var url = self.modulesPath + module + '/';
-            var files = {
+            const url = self.modulesPath + module + '/';
+            const files = {
                 'html': [],
                 'jscss': []
             };
-            var types = ['js', 'css', 'html'];
+            const types = ['js', 'css', 'html'];
 
             // check desc content
             const pageDesc = desc?.pages?.[self.page];
@@ -59,6 +63,9 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
                 self.error = true;
                 return null;
             }
+
+            // pages.<name>.core: system page chrome (CORE_MODULES apps only)
+            self.__applyCorePageChrome(pageDesc);
 
             for (const type of types) {
                 if (pageDesc[type]) {
@@ -70,9 +77,9 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
                     }
 
                     if (type === 'html') {
-                        files.html.push(...typeFiles.map((file) => url + file));
+                        files.html.push(...typeFiles.map((file) => cleepAssetUrl(url + file)));
                     } else {
-                        files.jscss.push(...typeFiles.map((file) => url + file));
+                        files.jscss.push(...typeFiles.map((file) => cleepAssetUrl(url + file)));
                     }
                 }
             }
@@ -81,12 +88,33 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
         };
 
         /**
+         * Apply pages.<name>.core chrome rules.
+         * - core true + app in CORE_MODULES (module.core): hide default toolbar
+         * - core true + app not core: keep default toolbar + warning banner
+         * - core false/empty: keep default toolbar
+         * @param pageDesc: page descriptor from desc.json
+         */
+        self.__applyCorePageChrome = function(pageDesc) {
+            self.showDefaultToolbar = true;
+            self.corePageUnauthorized = false;
+            if (!pageDesc || !pageDesc.core) {
+                return;
+            }
+            const moduleMeta = cleepService.modules[self.module] || {};
+            if (moduleMeta.core) {
+                self.showDefaultToolbar = false;
+            } else {
+                self.corePageUnauthorized = true;
+            }
+        };
+
+        /**
          * Load js and css files
          * @param files: list of js files
          */
         self.__loadJsCssFiles = function(files) {
             // load js files using lazy loader
-            return $ocLazyLoad.load({
+            return cleepService.lazyLoadWithRetry({
                 'cache': false,
                 'reconfig': false,
                 'rerun': false,
@@ -96,40 +124,39 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
 
         /**
          * Load html files as templates
+         * @param modulePath: base path of currently loaded module
          * @param htmlFile: list of html files
          */
-        self.__loadHtmlFiles = function(htmlFiles) {
-            // init
-            var promises = [];
-            var d = $q.defer();
+        self.__loadHtmlFiles = function(modulePath, htmlFiles) {
+            const promises = [];
+            const d = $q.defer();
 
             // fill templates promises
-            for (var i=0; i<htmlFiles.length; i++) {
+            for (const htmlFile of htmlFiles) {
                 // load only missing templates
-                var templateName = htmlFiles[i].substring(htmlFiles[i].lastIndexOf('/')+1);
+                const templateName = htmlFile.replace(modulePath, '').split('?')[0];
                 if (!$templateCache.get(templateName)) {
-                    promises.push($http.get(htmlFiles[i]));
+                    promises.push(cleepService.httpGetWithRetry(htmlFile));
                 }
             }
 
             // and execute them
             $q.all(promises)
                 .then(function(templates) {
-                    // check if templates available
                     if (!templates) {
+                        d.resolve();
                         return;
                     }
     
                     // cache templates
-                    for (var i=0; i<templates.length; i++) {
-                        var templateName = htmlFiles[i].substring(htmlFiles[i].lastIndexOf('/')+1);
-                        $templateCache.put(templateName, templates[i].data);
+                    for (const template of templates.values()) {
+                        const templateName = template.config?.url.replace(modulePath, '').split('?')[0];
+                        $templateCache.put(templateName, template.data);
                     }
+                    d.resolve();
                 }, function(err) {
                     console.error('Error occured loading html files:', err);
-                })
-                .finally(function() {
-                    d.resolve();
+                    d.reject(err);
                 });
     
             return d.promise;
@@ -144,7 +171,10 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
             // save module name
             self.module = module;
             self.page = page;
-            var files;
+            let files;
+            const modulePath = self.modulesPath + module + '/';
+
+            moduleUiState.loading = true;
 
             // load module description
             cleepService.getModuleDescription(module)
@@ -155,7 +185,7 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
                     }
 
                     // load html templates first
-                    return self.__loadHtmlFiles(files.html);
+                    return self.__loadHtmlFiles(modulePath, files.html);
 
                 }, function(err) {
                     console.error('Unable to get module "' + module + '" description');
@@ -174,19 +204,22 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
                 })
                 .then(function() {
                     // everything is loaded successfully, inject page directive
-                    var template = '<div ' + page.toKebab() + '-page-directive=""></div>';
-                    var directive = $compile(template)($scope);
+                    const template = '<div ' + page.toKebab() + '-page-directive=""></div>';
+                    const directive = $compile(template)($scope);
                     $element.append(directive);
 
                 }, function(err) {
                     if (err !== 'STOPCHAIN') {
                         console.error('Error loading module js/css files:', err);
                     }
+                })
+                .finally(function() {
+                    moduleUiState.loading = false;
                 });
         };
     }];
 
-    var pageLink = function(scope, element, attrs, controller) {
+    const pageLink = function(scope, element, attrs, controller) {
         controller.init($routeParams.name, $routeParams.page);
     };
 
@@ -197,8 +230,4 @@ var pageDirective = function($q, cleepService, $compile, $timeout, $routeParams,
         controllerAs: 'pageCtl',
         link: pageLink
     };
-};
-
-var Cleep = angular.module('Cleep');
-Cleep.directive('pageDirective', ['$q', 'cleepService', '$compile', '$timeout', '$routeParams', '$ocLazyLoad', '$templateCache', '$http', pageDirective]);
-
+}]);

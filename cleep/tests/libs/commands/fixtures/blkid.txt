@@ -1,0 +1,3 @@
+/dev/mmcblk0p1: LABEL_FATBOOT="boot" LABEL="boot" UUID="EBBA-157F" TYPE="vfat" PARTUUID="b294e190-01"
+/dev/mmcblk0p2: LABEL="rootfs" UUID="b3ce35cd-ade9-4755-a4bb-1571e37fc1b9" TYPE="ext4" PARTUUID="b294e190-02"
+/dev/mmcblk0: PTUUID="b294e190" PTTYPE="dos"

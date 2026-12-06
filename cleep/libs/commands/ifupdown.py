@@ -1,9 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-    
+
 import logging
+
 from gevent import sleep
+
 from cleep.libs.internals.console import Console
+
 
 class Ifupdown(Console):
     """
@@ -17,11 +20,11 @@ class Ifupdown(Console):
         """
         Console.__init__(self)
 
-        #members
+        # members
         self.logger = logging.getLogger(self.__class__.__name__)
-        self.ip = u'/sbin/ip'
-        self.ifup = u'/sbin/ifup'
-        self.ifdown = u'/sbin/ifdown'
+        self.ip = "/sbin/ip"
+        self.ifup = "/sbin/ifup"
+        self.ifdown = "/sbin/ifdown"
 
     def stop_interface(self, interface):
         """
@@ -33,9 +36,9 @@ class Ifupdown(Console):
         Returns:
             bool: True if command succeed (but maybe not connected!)
         """
-        res = self.command(u'%s %s' % (self.ifdown, interface), timeout=60.0)
-        if self.get_last_return_code()!=0:
-            self.logger.error(u'Unable to ifdown interface %s: %s' % (interface, res))
+        res = self.command("%s %s" % (self.ifdown, interface), timeout=60.0)
+        if self.get_last_return_code() != 0:
+            self.logger.error("Unable to ifdown interface %s: %s" % (interface, res))
             return False
 
         return True
@@ -50,9 +53,9 @@ class Ifupdown(Console):
         Returns:
             bool: True if command succeed (but maybe not connected!)
         """
-        res = self.command(u'%s %s' % (self.ifup, interface), timeout=60.0)
-        if self.get_last_return_code()!=0:
-            self.logger.error(u'Unable to ifup interface %s: %s' % (interface, res))
+        res = self.command("%s %s" % (self.ifup, interface), timeout=60.0)
+        if self.get_last_return_code() != 0:
+            self.logger.error("Unable to ifup interface %s: %s" % (interface, res))
             return False
 
         return True
@@ -67,14 +70,14 @@ class Ifupdown(Console):
         Returns:
             bool: True if command succeed (but maybe not connected!)
         """
-        #stop interface
+        # stop interface
         if not self.stop_interface(interface):
             return False
 
-        #pause
+        # pause
         sleep(0.5)
 
-        #start interface
+        # start interface
         if not self.start_interface(interface):
             return False
 

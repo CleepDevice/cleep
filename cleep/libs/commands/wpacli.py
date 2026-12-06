@@ -2,11 +2,13 @@
 # -*- coding: utf-8 -*-
 
 import logging
+
 from gevent import sleep
-from cleep.libs.internals.console import AdvancedConsole
-from cleep.libs.configs.wpasupplicantconf import WpaSupplicantConf
+
 import cleep.libs.internals.tools as Tools
-from cleep.exception import MissingParameter, InvalidParameter
+from cleep.exception import InvalidParameter, MissingParameter
+from cleep.libs.configs.wpasupplicantconf import WpaSupplicantConf
+from cleep.libs.internals.console import AdvancedConsole
 
 
 class Wpacli(AdvancedConsole):
@@ -90,9 +92,7 @@ class Wpacli(AdvancedConsole):
             self.logger.debug("Wpa_cli failed: %s" % res)
             return (False, "")
 
-        self.logger.debug(
-            "Wpa_cli succeed with other result: %s (stdout=%s)",res, stdout
-        )
+        self.logger.debug("Wpa_cli succeed with other result: %s (stdout=%s)", res, stdout)
         return (True, stdout)
 
     def get_configured_networks(self):
@@ -192,11 +192,11 @@ class Wpacli(AdvancedConsole):
                 # encryption
                 flags = groups[3].lower()
                 encryption = WpaSupplicantConf.ENCRYPTION_TYPE_UNKNOWN
-                if flags.find("wpa2"):
+                if "wpa2" in flags:
                     encryption = WpaSupplicantConf.ENCRYPTION_TYPE_WPA2
-                elif flags.find("wpa"):
+                elif "wpa" in flags:
                     encryption = WpaSupplicantConf.ENCRYPTION_TYPE_WPA
-                elif flags.find("wep"):
+                elif "wep" in flags:
                     encryption = WpaSupplicantConf.ENCRYPTION_TYPE_WEP
                 else:
                     encryption = WpaSupplicantConf.ENCRYPTION_TYPE_UNSECURED
@@ -318,7 +318,7 @@ class Wpacli(AdvancedConsole):
             return False
 
         # add network entry
-        (_, network_id) = self.__command(f"{self.wpacli} add_network")
+        _, network_id = self.__command(f"{self.wpacli} add_network")
         try:
             network_id = int(network_id)
         except Exception:

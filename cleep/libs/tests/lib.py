@@ -2,21 +2,24 @@
 # -*- coding: utf-8 -*-
 
 from gevent import monkey
+
 monkey.patch_all()
-import cleep.libs.internals.tools as tools
-import os
 import logging
+import os
 from unittest.mock import Mock
 
+import cleep.libs.internals.tools as tools
+
 TRACE = tools.TRACE
-KEY_FUNCTIONAL_TEST = 'UNITTEST_FUNC'
+KEY_FUNCTIONAL_TEST = "CLEEP_FUNCTIONAL_TESTS"
 
 
-class FileDescriptorMock():
+class FileDescriptorMock:
     """
     FileDescriptorMock is used to simulate output of file|io.open function and force some output values or side effects
     """
-    def __init__(self, write_side_effect=None, content='file content\n', read_side_effect=None, readlines_side_effect=None):
+
+    def __init__(self, write_side_effect=None, content="file content\n", read_side_effect=None, readlines_side_effect=None):
         """
         Constructor
 
@@ -36,16 +39,17 @@ class FileDescriptorMock():
         Returns hashes of specified content
         """
         import hashlib
+
         md5 = hashlib.md5()
-        md5.update(self.content.encode('utf-8'))
+        md5.update(self.content.encode("utf-8"))
         sha1 = hashlib.sha1()
-        sha1.update(self.content.encode('utf-8'))
+        sha1.update(self.content.encode("utf-8"))
         sha256 = hashlib.sha256()
-        sha256.update(self.content.encode('utf-8'))
+        sha256.update(self.content.encode("utf-8"))
         return {
-            'md5': md5.hexdigest(),
-            'sha1': sha1.hexdigest(),
-            'sha256': sha256.hexdigest(),
+            "md5": md5.hexdigest(),
+            "sha1": sha1.hexdigest(),
+            "sha256": sha256.hexdigest(),
         }
 
     def __exit__(self, *args, **kwargs):
@@ -70,7 +74,7 @@ class FileDescriptorMock():
                 raise self.read_side_effect
             else:
                 self.read_side_effect()
-        return None if len(self.content)==0 else self.content
+        return None if len(self.content) == 0 else self.content
 
     def readlines(self, *args, **kwargs):
         if self.readlines_side_effect:
@@ -79,16 +83,18 @@ class FileDescriptorMock():
                 raise self.readlines_side_effect
             else:
                 self.readlines_side_effect()
-        return None if len(self.content)==0 else self.content.split()
+        return None if len(self.content) == 0 else self.content.split()
 
     def close(self, *args, **kwargs):
         return
 
 
-class TestLib():
+class TestLib:
     """
     Instanciate TestLib to enable some features to be able to run tests on a library for Cleep
     """
+
+    __test__ = False  # helper, not a pytest test class
 
     def __init__(self, test_case=None):
         """
@@ -105,7 +111,34 @@ class TestLib():
             logging.warning('Can\'t declare functional test if "test_case" param not specified during TestLib() init')
             return
         if KEY_FUNCTIONAL_TEST not in os.environ:
-            self.test_case.skipTest('Functional tests are skipped')
+            self.test_case.skipTest("Functional tests are skipped")
+
+    @staticmethod
+    def require_binary(path):
+        """
+        Assert that a system binary exists. Missing binaries must fail hard
+        (OS migration signal), not skip.
+        """
+        if not os.path.exists(path):
+            raise AssertionError("Required binary missing (OS migration signal): %s" % path)
+
+    @staticmethod
+    def require_path(path):
+        """
+        Assert that a system path exists. Missing paths must fail hard
+        (OS migration signal), not skip.
+        """
+        if not os.path.exists(path):
+            raise AssertionError("Required path missing (OS migration signal): %s" % path)
+
+    @staticmethod
+    def require_path_or_skip(test_case, path, reason=None):
+        """
+        Skip when a CleepOS/Pi layout path is absent (Docker CI without host file).
+        Use require_path() when absence must fail the suite.
+        """
+        if not os.path.exists(path):
+            test_case.skipTest(reason or "%s not present on this host" % path)
 
     @staticmethod
     def mock_urllib3(request_response, request_side_effect=None):
@@ -156,7 +189,7 @@ class TestLib():
 
     @staticmethod
     def clone_class(base_class):
-        """ 
+        """
         Clone specified base class. This can be useful when you need to alter class (adding mock)
         keeping original one clean.
 
@@ -166,9 +199,10 @@ class TestLib():
         Returns:
             Class: cloned class that can be instanciated. Cloned class name is prefixed by "C"
         """
+
         class ClonedClass(base_class):
             pass
-        ClonedClass.__name__ = 'C%s' % base_class.__name__
+
+        ClonedClass.__name__ = "C%s" % base_class.__name__
 
         return ClonedClass
-

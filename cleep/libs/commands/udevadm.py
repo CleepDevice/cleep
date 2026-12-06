@@ -1,9 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import logging
 import re
 import time
-import logging
+
 from cleep.libs.internals.console import Console
 
 
@@ -40,10 +41,7 @@ class Udevadm(Console):
             device (string): device name
         """
         # check if refresh is needed
-        if (
-            device in self.timestamps
-            and time.time() - self.timestamps[device] <= self.CACHE_DURATION
-        ):
+        if device in self.timestamps and time.time() - self.timestamps[device] <= self.CACHE_DURATION:
             self.logger.trace("Use cached data")
             return
 
@@ -52,7 +50,7 @@ class Udevadm(Console):
             self.devices[device] = self.TYPE_UNKNOWN
 
         res = self.command(f'/bin/udevadm info --query=property --name="{device}"')
-        self.logger.debug('udevadm res=%s', res)
+        self.logger.debug("udevadm res=%s", res)
         if not res["error"] and not res["killed"]:
             # parse data
             matches = re.finditer(

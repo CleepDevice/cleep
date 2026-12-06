@@ -1,3 +1,5 @@
+/*global angular*/
+
 /**
  * RPC service is in charge :
  *  - to implements rpc commands (sendCommand, upload, download, ...),
@@ -6,8 +8,8 @@
  */
 angular
 .module('Cleep')
-.service('rpcService', ['$http', '$q', 'toastService', '$base64', '$httpParamSerializer', '$window',
-function($http, $q, toast, $base64, $httpParamSerializer, $window) {
+.service('rpcService', ['$http', '$q', 'toastService', '$httpParamSerializer', '$window',
+function($http, $q, toast, $httpParamSerializer, $window) {
     var self = this;
     self.uriCommand = window.location.protocol + '//' + window.location.host + '/command';
     self.uriUpload = window.location.protocol + '//' + window.location.host + '/upload';
@@ -85,15 +87,13 @@ function($http, $q, toast, $base64, $httpParamSerializer, $window) {
     /**
      * Get loaded modules server side
      */
-    self.getModules = function(installable) {
+    self.getModules = function() {
         var d = $q.defer();
 
         $http({
             method: 'POST',
             url: self.uriModules,
-            data: {
-                installable: installable===undefined ? false : installable
-            },
+            data: { },
             responseType: 'json'
         })
         .then(function(resp) {
@@ -171,7 +171,7 @@ function($http, $q, toast, $base64, $httpParamSerializer, $window) {
             }
         }, function(err) {
             console.error('Request failed: '+err);
-            deferred.reject('request failed');
+            d.reject('request failed');
         });
 
         return d.promise;
@@ -210,7 +210,7 @@ function($http, $q, toast, $base64, $httpParamSerializer, $window) {
         if (resp?.data?.error) {
             if (resp.data.message.match(self.invalidApplicationRegexp)) {
                 // specific case with invalid app loaded, redirect to apps list
-                $window.location.href = '#!/modules';
+                $window.location.href = '#!/module/update/applications';
             }
 
             console.error('Request failed: ' + resp.data.message);
@@ -292,7 +292,9 @@ function($http, $q, toast, $base64, $httpParamSerializer, $window) {
         }
         params = angular.extend(params, {'to':to, 'command':command});
         var queryString = $httpParamSerializer(params);
-        $window.open(self.uriDownload + '?' + queryString, '_blank');
+        // Fire-and-forget browser download (no Promise). Returns the Window, or
+        // null when the popup/download was blocked.
+        return $window.open(self.uriDownload + '?' + queryString, '_blank');
     };
 
     /**
@@ -330,7 +332,7 @@ function($http, $q, toast, $base64, $httpParamSerializer, $window) {
                     // reset poll key
                     self.pollKey = null;
                 }
-                d.reject(resp.message);
+                d.reject(resp.data.message);
             } else {
                 d.resolve(resp.data);
             }
