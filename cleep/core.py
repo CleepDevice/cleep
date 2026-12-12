@@ -1272,6 +1272,10 @@ class CleepModule(Cleep):
         Only applies to installed apps (cleep.modules.*). Does not replace the
         live module in sys.modules (safe while Cleep runs). Falls back to the
         in-memory class if reload fails or for non-app classes (tests, core).
+
+        The temporary module name must stay under the app package
+        (``cleep.modules.<app>._cleep_doccheck_…``) so relative imports like
+        ``from .sibling import X`` resolve against the installed package.
         """
         module_name = self.__class__.__module__
         if not module_name.startswith("cleep.modules."):
@@ -1280,18 +1284,25 @@ class CleepModule(Cleep):
         try:
             import importlib.util
             import inspect
+            import sys
             import time
 
             path = inspect.getfile(self.__class__)
             if path.endswith(".pyc"):
                 path = path[:-1]
-            temp_module_name = f"_cleep_doccheck_{self.__class__.__name__}_{time.time_ns()}"
+            package_name = module_name.rpartition(".")[0]
+            temp_module_name = f"{package_name}._cleep_doccheck_{self.__class__.__name__}_{time.time_ns()}"
             spec = importlib.util.spec_from_file_location(temp_module_name, path)
             if spec is None or spec.loader is None:
                 raise RuntimeError(f"Unable to load module spec from {path}")
             module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return getattr(module, self.__class__.__name__)
+            # Required for relative imports during exec_module.
+            sys.modules[temp_module_name] = module
+            try:
+                spec.loader.exec_module(module)
+                return getattr(module, self.__class__.__name__)
+            finally:
+                sys.modules.pop(temp_module_name, None)
         except Exception:
             self.logger.exception("Unable to load module from disk for documentation check, " "falling back to in-memory class")
             return self.__class__

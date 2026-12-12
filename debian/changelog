@@ -1,3 +1,9 @@
+cleep (0.2.1) unstable; urgency=low
+
+  * Fixed core: doc-check reload keeps the temp module under cleep.modules.<app> so relative imports (e.g. cleepbus) resolve instead of ImportError
+
+ -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Sat, 12 Dec 2026 09:05:00 +0100
+
 cleep (0.2.0) unstable; urgency=low
 
   * Fixed tests: CleepConf functional test expects get_rpc_config() tuple (host, port), not dict

@@ -1083,7 +1083,7 @@ class TestsCleepModule(unittest.TestCase):
         fresh_module.DummyCleepModule = "fresh class"
 
         with (
-            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy.dummy"),
             patch("inspect.getfile", return_value="/apps/dummy/dummy.pyc"),
             patch("importlib.util.spec_from_file_location", return_value=spec) as spec_mock,
             patch("importlib.util.module_from_spec", return_value=fresh_module) as module_mock,
@@ -1093,7 +1093,8 @@ class TestsCleepModule(unittest.TestCase):
         self.assertEqual(result, "fresh class")
         # .pyc is converted to source path
         self.assertEqual(spec_mock.call_args[0][1], "/apps/dummy/dummy.py")
-        self.assertTrue(spec_mock.call_args[0][0].startswith("_cleep_doccheck_DummyCleepModule_"))
+        # Temp name stays under the app package so relative imports resolve.
+        self.assertTrue(spec_mock.call_args[0][0].startswith("cleep.modules.dummy._cleep_doccheck_DummyCleepModule_"))
         module_mock.assert_called_once_with(spec)
         spec.loader.exec_module.assert_called_once_with(fresh_module)
 
