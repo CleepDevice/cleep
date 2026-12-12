@@ -1273,38 +1273,52 @@ class CleepModule(Cleep):
         live module in sys.modules (safe while Cleep runs). Falls back to the
         in-memory class if reload fails or for non-app classes (tests, core).
 
-        The temporary module name must stay under the app package
-        (``cleep.modules.<app>._cleep_doccheck_…``) so relative imports like
-        ``from .sibling import X`` resolve against the installed package.
+        Relative imports (``from .sibling import X``) need a real package
+        context: temp module name under ``cleep.modules.<app>`` and an explicit
+        ``__package__`` (``spec_from_file_location`` alone is not enough on
+        every Python/layout combination).
         """
         module_name = self.__class__.__module__
         if not module_name.startswith("cleep.modules."):
             return self.__class__
 
         try:
-            import importlib.util
+            import importlib
             import inspect
             import sys
             import time
+            import types
 
             path = inspect.getfile(self.__class__)
             if path.endswith(".pyc"):
                 path = path[:-1]
-            package_name = module_name.rpartition(".")[0]
-            temp_module_name = f"{package_name}._cleep_doccheck_{self.__class__.__name__}_{time.time_ns()}"
-            spec = importlib.util.spec_from_file_location(temp_module_name, path)
-            if spec is None or spec.loader is None:
-                raise RuntimeError(f"Unable to load module spec from {path}")
-            module = importlib.util.module_from_spec(spec)
-            # Required for relative imports during exec_module.
+
+            # Always anchor on cleep.modules.<app> (not the trailing .cleepbus file).
+            parts = module_name.split(".")
+            app_package = ".".join(parts[:3]) if len(parts) >= 3 else module_name.rpartition(".")[0]
+            if app_package not in sys.modules:
+                importlib.import_module(app_package)
+
+            temp_module_name = f"{app_package}._cleep_doccheck_{self.__class__.__name__}_{time.time_ns()}"
+            with open(path, "r", encoding="utf-8") as handle:
+                source = handle.read()
+
+            module = types.ModuleType(temp_module_name)
+            module.__file__ = path
+            module.__name__ = temp_module_name
+            # Critical: relative imports read __package__ from the exec globals.
+            module.__package__ = app_package
             sys.modules[temp_module_name] = module
             try:
-                spec.loader.exec_module(module)
+                exec(compile(source, path, "exec"), module.__dict__)  # pylint: disable=exec-used
                 return getattr(module, self.__class__.__name__)
             finally:
                 sys.modules.pop(temp_module_name, None)
         except Exception:
-            self.logger.exception("Unable to load module from disk for documentation check, " "falling back to in-memory class")
+            self.logger.exception(
+                "Unable to load module from disk for documentation check " "(module=%s), falling back to in-memory class",
+                module_name,
+            )
             return self.__class__
 
     def send_command_advanced(self, command, to, params=None, timeout=3.0, raise_exc=False):

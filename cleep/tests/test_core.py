@@ -8,7 +8,7 @@ import os
 import time
 import unittest
 from threading import Event
-from unittest.mock import ANY, MagicMock, Mock, patch
+from unittest.mock import ANY, MagicMock, Mock, mock_open, patch
 
 from gevent import sleep
 
@@ -1078,61 +1078,58 @@ class TestsCleepModule(unittest.TestCase):
 
     def test_load_class_from_disk_for_doc_check_reloads_from_disk(self):
         self._init_context()
-        spec = Mock()
-        fresh_module = Mock()
-        fresh_module.DummyCleepModule = "fresh class"
+        source = "class DummyCleepModule(object):\n    pass\n"
 
         with (
             patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy.dummy"),
             patch("inspect.getfile", return_value="/apps/dummy/dummy.pyc"),
-            patch("importlib.util.spec_from_file_location", return_value=spec) as spec_mock,
-            patch("importlib.util.module_from_spec", return_value=fresh_module) as module_mock,
+            patch("builtins.open", mock_open(read_data=source)) as open_mock,
+            patch.dict("sys.modules", {"cleep.modules.dummy": Mock()}),
         ):
             result = self.r._CleepModule__load_class_from_disk_for_doc_check()
 
-        self.assertEqual(result, "fresh class")
-        # .pyc is converted to source path
-        self.assertEqual(spec_mock.call_args[0][1], "/apps/dummy/dummy.py")
-        # Temp name stays under the app package so relative imports resolve.
-        self.assertTrue(spec_mock.call_args[0][0].startswith("cleep.modules.dummy._cleep_doccheck_DummyCleepModule_"))
-        module_mock.assert_called_once_with(spec)
-        spec.loader.exec_module.assert_called_once_with(fresh_module)
+        self.assertEqual(result.__name__, "DummyCleepModule")
+        self.assertIsNot(result, DummyCleepModule)
+        # .pyc is converted to source path before open
+        open_mock.assert_called_once_with("/apps/dummy/dummy.py", "r", encoding="utf-8")
 
-    def test_load_class_from_disk_for_doc_check_source_path_kept(self):
+    def test_load_class_from_disk_for_doc_check_relative_import_uses_app_package(self):
+        """cleepbus-style: sibling relative import must resolve under cleep.modules.<app>."""
+        import sys
+        import types
+
         self._init_context()
-        spec = Mock()
+        source = "from .sibling import X\nclass DummyCleepModule(object):\n    VALUE = X\n"
+
+        fake_pkg = types.ModuleType("cleep.modules.dummy")
+        fake_pkg.__path__ = ["/apps/dummy"]
+        sibling = types.ModuleType("cleep.modules.dummy.sibling")
+        sibling.X = 42
 
         with (
-            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy.dummy"),
             patch("inspect.getfile", return_value="/apps/dummy/dummy.py"),
-            patch("importlib.util.spec_from_file_location", return_value=spec) as spec_mock,
-            patch("importlib.util.module_from_spec", return_value=Mock()),
-        ):
-            self.r._CleepModule__load_class_from_disk_for_doc_check()
-
-        self.assertEqual(spec_mock.call_args[0][1], "/apps/dummy/dummy.py")
-
-    def test_load_class_from_disk_for_doc_check_no_spec_falls_back(self):
-        self._init_context()
-
-        with (
-            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
-            patch("inspect.getfile", return_value="/apps/dummy/dummy.py"),
-            patch("importlib.util.spec_from_file_location", return_value=None),
+            patch("builtins.open", mock_open(read_data=source)),
+            patch.dict(
+                sys.modules,
+                {
+                    "cleep.modules.dummy": fake_pkg,
+                    "cleep.modules.dummy.sibling": sibling,
+                },
+            ),
         ):
             result = self.r._CleepModule__load_class_from_disk_for_doc_check()
 
-        self.assertIs(result, DummyCleepModule)
+        self.assertEqual(result.VALUE, 42)
 
-    def test_load_class_from_disk_for_doc_check_no_loader_falls_back(self):
+    def test_load_class_from_disk_for_doc_check_open_failure_falls_back(self):
         self._init_context()
-        spec = Mock()
-        spec.loader = None
 
         with (
-            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy.dummy"),
             patch("inspect.getfile", return_value="/apps/dummy/dummy.py"),
-            patch("importlib.util.spec_from_file_location", return_value=spec),
+            patch("builtins.open", side_effect=OSError("missing")),
+            patch.dict("sys.modules", {"cleep.modules.dummy": Mock()}),
         ):
             result = self.r._CleepModule__load_class_from_disk_for_doc_check()
 
@@ -1140,14 +1137,13 @@ class TestsCleepModule(unittest.TestCase):
 
     def test_load_class_from_disk_for_doc_check_exec_failure_falls_back(self):
         self._init_context()
-        spec = Mock()
-        spec.loader.exec_module.side_effect = Exception("Test exception")
+        source = "raise RuntimeError('boom')\n"
 
         with (
-            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy"),
+            patch.object(DummyCleepModule, "__module__", "cleep.modules.dummy.dummy"),
             patch("inspect.getfile", return_value="/apps/dummy/dummy.py"),
-            patch("importlib.util.spec_from_file_location", return_value=spec),
-            patch("importlib.util.module_from_spec", return_value=Mock()),
+            patch("builtins.open", mock_open(read_data=source)),
+            patch.dict("sys.modules", {"cleep.modules.dummy": Mock()}),
         ):
             result = self.r._CleepModule__load_class_from_disk_for_doc_check()
 
