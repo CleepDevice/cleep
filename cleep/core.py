@@ -1937,7 +1937,22 @@ class CleepRemoteAccessModule(CleepModule):
         Return LAN peers reachable through this gateway (excludes Desktop / self).
 
         Returns:
-            list: peer catalogue entries (may be empty)
+            list: peer catalogue entries (may be empty)::
+
+                [
+                    {
+                        uuid (str): peer device uuid,
+                        hostname (str): peer hostname,
+                        ip (str): peer IP address,
+                        port (int): peer HTTP(S) port,
+                        ssl (bool): True when peer uses HTTPS,
+                        auth (bool): True when peer auth is enabled,
+                        online (bool): True when peer is currently online,
+                        cleepdesktop (bool): always False (Desktop peers filtered out),
+                    },
+                    ...
+                ]
+
         """
         return self._list_gateway_peers()
 
