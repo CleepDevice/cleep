@@ -47,6 +47,11 @@ import sys
 logging.basicConfig(level=logging.INFO)
 module_name, phase, extract = sys.argv[1], sys.argv[2], sys.argv[3]
 
+from cleep.libs.internals.tools import install_trace_logging_level
+
+# CleepFilesystem / Console call logger.trace; Cleep installs that level at startup.
+install_trace_logging_level()
+
 from cleep.core import CleepModule
 from cleep.libs.internals.cleepfilesystem import CleepFilesystem
 from cleep.modules.update.install.install_app_manifest import InstallManifest
