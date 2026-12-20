@@ -4,6 +4,10 @@
 
 set -e
 
+MODULES_JSON_LATEST=https://raw.githubusercontent.com/CleepDevice/cleep-apps/main/modules.json
+# update first: InstallManifest lives in that module
+CLEEPMODS=( update system parameters cleepbus audio network )
+
 # Check command result
 # $1: command result (usually $?)
 # $2: awaited command result
@@ -20,12 +24,151 @@ checkResult() {
     fi
 }
 
+# Run a declarative app manifest via cleepapp-update InstallManifest.
+# $1: module name
+# $2: phase (preinst|postinst)
+# $3: extracted archive directory
+runAppManifest() {
+    local module="$1"
+    local phase="$2"
+    local extract="$3"
+    local manifest="$extract/scripts/${phase}.json"
+
+    if [ ! -f "$manifest" ]; then
+        return 0
+    fi
+
+    echo " - running ${phase}.json"
+    python3 - "$module" "$phase" "$extract" <<'PY'
+import logging
+import os
+import sys
+
+logging.basicConfig(level=logging.INFO)
+module_name, phase, extract = sys.argv[1], sys.argv[2], sys.argv[3]
+
+from cleep.core import CleepModule
+from cleep.libs.internals.cleepfilesystem import CleepFilesystem
+from cleep.modules.update.install.install_app_manifest import InstallManifest
+
+path = InstallManifest.phase_path(extract, phase)
+if not os.path.isfile(path):
+    sys.exit(0)
+
+data = InstallManifest.load(path)
+runner = InstallManifest(
+    module_name,
+    CleepModule.app_paths_for(module_name),
+    CleepFilesystem(),
+    logger=logging.getLogger("cleep.postinst"),
+)
+runner.run(data, mode=InstallManifest.phase_mode(phase))
+PY
+    checkResult $? 0 " X ${phase}.json failed"
+}
+
+downloadModule() {
+    local module="$1"
+    local download checksum
+
+    echo
+    echo "==> Downloading $module module"
+    download=`cat /tmp/modules.json | /usr/bin/jq .list.$module.download | awk '{ gsub("\"","",$0); print $0}'`
+    checksum=`cat /tmp/modules.json | /usr/bin/jq .list.$module.sha256 | awk '{ gsub("\"","",$0); print $0}'`
+    echo " - download archive $download"
+    wget $download -q --show-progress -O /tmp/cleepmod.zip
+    echo "$checksum /tmp/cleepmod.zip" > /tmp/cleepmod.sha
+    checkResult $? 0 " X unable to create sha file"
+    sha256sum --quiet -c /tmp/cleepmod.sha
+    checkResult $? 0 " X checksum does not match"
+    rm -rf /tmp/cleepmod
+    unzip -q -o -d /tmp/cleepmod /tmp/cleepmod.zip
+    checkResult $? 0 " X unzip failed"
+}
+
+copyModuleFiles() {
+    local module="$1"
+
+    mkdir -p \
+        "/var/opt/cleep/modules/storage/$module" \
+        "/tmp/cleep/modules/$module" \
+        "/var/opt/cleep/modules/asset/$module" \
+        "/var/opt/cleep/modules/bin/$module" \
+        "/var/opt/cleep/modules/firmwares/$module"
+    cp -a /tmp/cleepmod/backend/* /opt/cleep/
+    checkResult $? 0 " X backend copy failed"
+    if [ -d "/tmp/cleepmod/frontend/" ]; then
+        cp -a /tmp/cleepmod/frontend/* /opt/cleep/html/
+        checkResult $? 0 " X frontend copy failed"
+    fi
+}
+
+installDefaultApps() {
+    local cleep_version modules_json_version
+
+    cleep_version=`python3 -c 'from cleep import __version__; print(__version__)'`
+    checkResult $? 0 "Unable to read installed Cleep version"
+    modules_json_version="https://raw.githubusercontent.com/CleepDevice/cleep-apps/v${cleep_version}/modules.json"
+
+    echo "Download versionned modules.json from $modules_json_version"
+    wget $modules_json_version -q --show-progress -O /tmp/modules.json || (rm -rf /tmp/modules.json && /bin/true)
+    if [ ! -f /tmp/modules.json ]; then
+        echo "Download latest modules.json from $MODULES_JSON_LATEST"
+        wget $MODULES_JSON_LATEST -q --show-progress -O /tmp/modules.json || (rm -rf /tmp/modules.json && /bin/true)
+    fi
+    if [ ! -f /tmp/modules.json ]; then
+        checkResult 1 0 "Unable to download modules.json file"
+    fi
+    mkdir -p /etc/cleep
+    cp -a /tmp/modules.json /etc/cleep/modules.json
+    mkdir -p /opt/cleep/html /opt/cleep/modules
+    touch /opt/cleep/modules/__init__.py
+
+    # InstallManifest lives in update: copy that module before running JSON manifests.
+    downloadModule update
+    copyModuleFiles update
+    python3 -c 'from cleep.modules.update.install.install_app_manifest import InstallManifest'
+    checkResult $? 0 "Unable to import InstallManifest from update module"
+    rm -rf /tmp/cleepmod /tmp/cleepmod.zip /tmp/cleepmod.sha
+
+    for CLEEPMOD in "${CLEEPMODS[@]}"; do
+        echo
+        echo "==> Installing $CLEEPMOD module"
+        downloadModule "$CLEEPMOD"
+        runAppManifest "$CLEEPMOD" preinst /tmp/cleepmod
+        copyModuleFiles "$CLEEPMOD"
+        if [ -f "/tmp/cleepmod/scripts/postinst.json" ]; then
+            runAppManifest "$CLEEPMOD" postinst /tmp/cleepmod
+        elif [ -f "/tmp/cleepmod/scripts/postinst.sh" ]; then
+            echo " - running postinst.sh script"
+            chmod +x /tmp/cleepmod/scripts/postinst.sh
+            cd /tmp/cleepmod/scripts/
+            /tmp/cleepmod/scripts/postinst.sh
+            checkResult $? 0 " X postinst.sh script failed"
+            cd -
+        fi
+        rm -rf /tmp/cleepmod
+        rm -f /tmp/cleepmod.zip
+        rm -f /tmp/cleepmod.sha
+        echo " - done"
+        echo ""
+    done
+    rm -f /tmp/modules.json
+}
+
 case "$1" in
     configure)
         # make sure sym link exist for modules
         CLEEP_INSTALL_PATH=`python3 -m pip show cleep | grep Location | awk '{ print $2 }'`
-        ln -s /opt/cleep/modules $CLEEP_INSTALL_PATH"/cleep/modules"
+        ln -sfn /opt/cleep/modules $CLEEP_INSTALL_PATH"/cleep/modules"
 	    checkResult $? 0 "Unable to symlink apps directory"
+
+        # install mandatory apps after unpack so InstallManifest can be imported
+        if [[ $CLEEP_ENV != "ci" ]]; then
+            installDefaultApps
+        else
+            echo "Ci env: default applications are not installed"
+        fi
 
         # install self-signed certificate if necessary
         # gist from https://gist.github.com/thbkrkr/aa16435cb6c183e55a33
@@ -71,4 +214,3 @@ esac
 #DEBHELPER#
 
 exit 0
-

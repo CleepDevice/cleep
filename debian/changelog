@@ -1,3 +1,10 @@
+cleep (0.2.2) unstable; urgency=low
+
+  * Fixed core: debian postinst installs mandatory apps after unpack, with update first so InstallManifest can run preinst.json/postinst.json
+  * Fixed core: debian postinst keeps postinst.sh as fallback for older mandatory app zips
+
+ -- Tanguy Bonneau <tanguy.bonneau@gmail.com>  Sat, 19 Dec 2026 19:10:00 +0100
+
 cleep (0.2.1) unstable; urgency=low
 
   * Fixed core: doc-check reload keeps the temp module under cleep.modules.<app> so relative imports (e.g. cleepbus) resolve instead of ImportError

@@ -4,9 +4,9 @@
 
 set -e
 
-MODULES_JSON_LATEST=https://raw.githubusercontent.com/CleepDevice/cleep-apps/main/modules.json
-MODULES_JSON_VERSION=https://raw.githubusercontent.com/CleepDevice/cleep-apps/v__CLEEP_VERSION__/modules.json
-CLEEPMODS=( audio cleepbus network parameters system update )
+# Market index for this core is resolved in postinst from the installed package.
+# Keep the marker so corebuild can still stamp the version into preinst.
+# __CLEEP_VERSION__
 
 # Check command result
 # $1: command result (usually $?)
@@ -18,60 +18,6 @@ checkResult() {
         echo "Error occured. Please check command output."
         exit 1
     fi  
-}
-
-installDefaultApps() {
-    # download modules.json from Cleep repository
-    echo "Download versionned modules.json from $MODULES_JSON_VERSION"
-    wget $MODULES_JSON_VERSION -q --show-progress -O /tmp/modules.json || (rm -rf /tmp/modules.json && /bin/true)
-    if [ ! -f /tmp/modules.json ]; then
-        echo "Download latest modules.json from $MODULES_JSON_LATEST"
-        wget $MODULES_JSON_LATEST -q --show-progress -O /tmp/modules.json || (rm -rf /tmp/modules.json && /bin/true)
-    fi
-    if [ ! -f /tmp/modules.json ]; then
-        checkResult 1 0 "Unable to download modules.json file"
-    fi
-    # copy modules.json to cleep repository to Cleep be able to start without network
-    mkdir -p /etc/cleep
-    cp -a /tmp/modules.json /etc/cleep/modules.json
-    # install mandatory Cleep apps
-    mkdir -p /opt/cleep/html
-    for CLEEPMOD in "${CLEEPMODS[@]}"; do
-        echo
-        echo "==> Installing $CLEEPMOD module"
-        # download and checksum module
-        download=`cat /tmp/modules.json | /usr/bin/jq .list.$CLEEPMOD.download | awk '{ gsub("\"","",$0); print $0}'`
-        checksum=`cat /tmp/modules.json | /usr/bin/jq .list.$CLEEPMOD.sha256 | awk '{ gsub("\"","",$0); print $0}'`
-        echo " - download archive $download"
-        wget $download -q --show-progress -O /tmp/cleepmod.zip
-        echo "$checksum /tmp/cleepmod.zip" > /tmp/cleepmod.sha
-        checkResult $? 0 " X unable to create sha file"
-        sha256sum --quiet -c /tmp/cleepmod.sha
-        checkResult $? 0 " X checksum does not match"
-        # install module
-        unzip -q -o -d /tmp/cleepmod /tmp/cleepmod.zip
-        checkResult $? 0 " X unzip failed"
-        cp -a /tmp/cleepmod/backend/* /opt/cleep/
-        checkResult $? 0 " X backend copy failed"
-        if [ -d "/tmp/cleepmod/frontend/" ]; then
-            cp -a /tmp/cleepmod/frontend/* /opt/cleep/html/
-            checkResult $? 0 " X frontend copy failed"
-        fi
-        if [ -f "/tmp/cleepmod/scripts/postinst.sh" ]; then
-            echo " - running postinst.sh script"
-            chmod +x /tmp/cleepmod/scripts/postinst.sh
-            cd /tmp/cleepmod/scripts/
-            /tmp/cleepmod/scripts/postinst.sh
-            checkResult $? 0 " X postinst.sh script failed"
-            cd -
-        fi
-        rm -rf /tmp/cleepmod
-        rm -f /tmp/cleepmod.zip
-        rm -f /tmp/cleepmod.sha
-        echo " - done"
-        echo ""
-    done
-    rm -f /tmp/modules.json
 }
 
 case "$1" in
@@ -103,13 +49,6 @@ CLEEP_REQUIREMENTS_EOF
         # ensure folder structure to install apps
         mkdir -p /opt/cleep/modules
         touch /opt/cleep/modules/__init__.py
-
-        # install default apps
-        if [[ $CLEEP_ENV != "ci" ]]; then
-            installDefaultApps
-        else
-            echo "Ci env: default applications are not installed"
-        fi
         ;;
 
     *)
@@ -120,4 +59,3 @@ esac
 #DEBHELPER#
 
 exit 0
-
