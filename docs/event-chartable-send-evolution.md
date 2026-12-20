@@ -15,6 +15,7 @@ Sensors a besoin d’un écart temporaire :
 - un capteur motion historise `on` via `sensors.motion.update`, puis réémet `motion.on` / `motion.off` avec `chartable=False`
 - un contact d’ouverture historise `open` via `sensors.contact.update`, puis réémet `contact.open` / `contact.close` avec `chartable=False`
 - un MPU6050 historise `pitch`, `roll` et `vibration` via `sensors.imu.update`, puis réémet `sensors.imu.shock` avec `chartable=False`
+- un PN5180 historise `present` via `sensors.nfc.update`, puis réémet `sensors.nfc.detected` et `sensors.nfc.away` avec `chartable=False`
 - `get_chart_values` ignore alors cet envoi, parce que charts ne garde qu’un event par UUID
 
 Ce `chartable` dans les params n’est pas le contrat voulu. Il existe seulement en attendant un vrai paramètre de `send()`.

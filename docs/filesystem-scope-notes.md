@@ -30,6 +30,7 @@ Update this list when adding or removing workarounds; replace them once the core
 | App | Where | Why |
 | --- | --- | --- |
 | `cleepapp-fourletterdisplay` | `backend/fourletterphatdriver.py` (`_system_filesystem`) | `ConfigTxt` / `EtcModules` need `/boot/config.txt` and `/etc/modules` (+ backup) |
+| `cleepapp-sensors` | `backend/onewiredriver.py`, `backend/i2cdriver.py`, `backend/spidriver.py` (`_system_filesystem`) | `ConfigTxt` / `EtcModules` need `/boot/config.txt` and `/etc/modules` (+ backup) |
 | `cleepapp-ngrok` | `backend/ngrok.py` (`__remove_broken_service_unit`) | Delete broken `/etc/systemd/system/ngrok.service` after a failed agent install |
 
 ## Desired core brick (next release)
